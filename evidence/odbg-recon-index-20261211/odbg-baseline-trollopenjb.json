@@ -1,0 +1,10 @@
+{
+  "schema": "odbg-baseline-v1",
+  "note": "原版 2.0.1 竖屏建窗基线（2026-12-11 采集，SB36565 原版运行时）",
+  "entries": [
+    {"selector": "TOJBMETHOD031:", "expect": "size=(266.6000,577.8400)", "note": "建窗尺寸=430x0.62 / 932x0.62"},
+    {"selector": "TOJBMETHOD251", "expect": "=> 0.6200", "note": "惰性缩放，先 1.0 后 0.62"},
+    {"selector": "TOJBMETHOD028:minimumScale:", "expect": "=> 0.6200", "note": "0.62 夹取（0 时回 1.0）"},
+    {"selector": "TOJBMETHOD054:swapPositionIfPossible:", "expect": "arg0=0x1 arg1=0x0", "note": "建窗时 (YES,NO)"}
+  ]
+}

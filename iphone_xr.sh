@@ -9,7 +9,7 @@ FINALPACKAGE=0
 SSH_PASSWORD="${ODBG_SSH_PASSWORD:-alpine}"   # 💡 手机 SSH / Root 密码（默认 alpine，可用 ODBG_SSH_PASSWORD 覆盖）
 
 # 设备配置（本仓库不保存任何设备 UDID；用 `idevice_id -l` 查自己的设备后传进来）
-UDID_A="${ODBG_UDID_A:-}"
+UDID_A="${00008020-00093CDC1A84002E:-l}"
 PORT_A="2222"
 
 if [ -z "$UDID_A" ]; then

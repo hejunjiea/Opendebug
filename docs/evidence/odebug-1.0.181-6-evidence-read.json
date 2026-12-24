@@ -1,0 +1,21 @@
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"content\" : \"{\\n  \\\"bootSessionID\\\" : \\\"CB8F5A18-8262-445F-A811-7AA40BBBAD6C\\\",\\n  \\\"bundleIdentifier\\\" : \\\"com.apple.springboard\\\",\\n  \\\"endedAt\\\" : \\\"2026-11-25T02:16:36.429Z\\\",\\n  \\\"executable\\\" : \\\"\\\\\\/System\\\\\\/Library\\\\\\/CoreServices\\\\\\/SpringBoard.app\\\\\\/SpringBoard\\\",\\n  \\\"format\\\" : \\\"odebug-re-evidence-v1\\\",\\n  \\\"inputs\\\" : {\\n\\n  },\\n  \\\"name\\\" : \\\"odebug-181-6-output-smoke\\\",\\n  \\\"outputBytes\\\" : 101,\\n  \\\"pid\\\" : 42801,\\n  \\\"process\\\" : \\\"SpringBoard\\\",\\n  \\\"records\\\" : [\\n    {\\n      \\\"command\\\" : \\\"!re evidence end\\\",\\n      \\\"endedAt\\\" : \\\"2026-11-25T02:16:36.420Z\\\",\\n      \\\"output\\\" : \\\"✅ 证据会话已结束\\\\n文件: \\\\\\/var\\\\\\/mobile\\\\\\/Library\\\\\\/Preferences\\\\\\/ODebugRE\\\\\\/20261125-101629-odebug-181-6-output-smoke.json\\\\n\\\",\\n      \\\"startedAt\\\" : \\\"2026-11-25T02:16:36.420Z\\\",\\n      \\\"truncated\\\" : false\\n    }\\n  ],\\n  \\\"startedAt\\\" : \\\"2026-11-25T02:16:29.589Z\\\",\\n  \\\"truncated\\\" : false\\n}\",\n  \"truncated\" : false,\n  \"size\" : 811,\n  \"hint\" : \"\",\n  \"path\" : \"\\/var\\/mobile\\/Library\\/Preferences\\/ODebugRE\\/20261125-101629-odebug-181-6-output-smoke.json\",\n  \"resolved_path\" : \"\\/var\\/mobile\\/Library\\/Preferences\\/ODebugRE\\/20261125-101629-odebug-181-6-output-smoke.json\",\n  \"encoding\" : \"utf8\"\n}"
+      }
+    ],
+    "structuredContent": {
+      "content": "{\n  \"bootSessionID\" : \"CB8F5A18-8262-445F-A811-7AA40BBBAD6C\",\n  \"bundleIdentifier\" : \"com.apple.springboard\",\n  \"endedAt\" : \"2026-11-25T02:16:36.429Z\",\n  \"executable\" : \"\\/System\\/Library\\/CoreServices\\/SpringBoard.app\\/SpringBoard\",\n  \"format\" : \"odebug-re-evidence-v1\",\n  \"inputs\" : {\n\n  },\n  \"name\" : \"odebug-181-6-output-smoke\",\n  \"outputBytes\" : 101,\n  \"pid\" : 42801,\n  \"process\" : \"SpringBoard\",\n  \"records\" : [\n    {\n      \"command\" : \"!re evidence end\",\n      \"endedAt\" : \"2026-11-25T02:16:36.420Z\",\n      \"output\" : \"✅ 证据会话已结束\\n文件: \\/var\\/mobile\\/Library\\/Preferences\\/ODebugRE\\/20261125-101629-odebug-181-6-output-smoke.json\\n\",\n      \"startedAt\" : \"2026-11-25T02:16:36.420Z\",\n      \"truncated\" : false\n    }\n  ],\n  \"startedAt\" : \"2026-11-25T02:16:29.589Z\",\n  \"truncated\" : false\n}",
+      "truncated": false,
+      "size": 811,
+      "hint": "",
+      "path": "/var/mobile/Library/Preferences/ODebugRE/20261125-101629-odebug-181-6-output-smoke.json",
+      "resolved_path": "/var/mobile/Library/Preferences/ODebugRE/20261125-101629-odebug-181-6-output-smoke.json",
+      "encoding": "utf8"
+    }
+  }
+}

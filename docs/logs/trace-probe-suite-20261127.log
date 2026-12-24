@@ -1,0 +1,16 @@
+........................................................error: evidence begin failed; refusing to run scenario commands: ❌ 证据会话已在进行: /tmp/old-session.json
+transcript saved to /var/folders/f3/dwkpp3jx0kz3h6w3pdnfs4fr0000gn/T/tmppp_rr3pc/out/transcript.json
+...............error: device rejected scenario command '!re trace add MissingClass missingSelector': ❌ MissingClass 没有实例方法 missingSelector
+transcript saved to /var/folders/f3/dwkpp3jx0kz3h6w3pdnfs4fr0000gn/T/tmp_1ur4leo/out/transcript.json
+...............................................
+----------------------------------------------------------------------
+Ran 118 tests in 7.823s
+
+OK
+{"allPass": true, "checks": {"archiveMembers": true, "extract": true, "controlReadable": true, "dynamicLibrariesPresent": true, "allBinariesArm64e": true, "allBinariesHaveCodeSignature": true, "allLdidEntitlementsReadable": true, "tweakFiltersValid": true}}
+{"status": "pass", "errors": 0}
+{"status": "fail", "errors": 42}
+{"status": "fail", "errors": 55}
+trace probe saved: /var/folders/f3/dwkpp3jx0kz3h6w3pdnfs4fr0000gn/T/tmph4jtmzah/out/transcript.json status=BLOCKED calls=0
+trace probe saved: /var/folders/f3/dwkpp3jx0kz3h6w3pdnfs4fr0000gn/T/tmpdim47z8d/out/transcript.json status=NO_CALLS calls=0
+trace probe saved: /var/folders/f3/dwkpp3jx0kz3h6w3pdnfs4fr0000gn/T/tmpoo7f0wl5/out/transcript.json status=COLLECTED calls=1

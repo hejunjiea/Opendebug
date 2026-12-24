@@ -1,0 +1,6 @@
+[34mODebug 调试控制台[0m: 输入 help 看命令菜单（可连续输入多条）
+✅ 证据会话已结束
+文件: /var/mobile/Library/Preferences/ODebugRE/20261125-101653-odebug-181-6-trace-smoke.json
+记录: 2
+大小: 1017 字节
+截断: 否

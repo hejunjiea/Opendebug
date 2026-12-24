@@ -1,0 +1,2 @@
+[34mODebug 调试控制台[0m: 输入 help 看命令菜单（可连续输入多条）
+FAIL: 未 hook

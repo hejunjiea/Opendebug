@@ -1,0 +1,307 @@
+#!/bin/sh
+# ODebug early rescue: keep the registered odebugd job healthy.
+# This helper never touches safe-mode markers, injects processes, kills SpringBoard,
+# or reboots the device/userspace. Its only restart target is com.tanyou.odebugd.
+
+LABEL=com.tanyou.odebugd
+EARLY_LABEL=com.tanyou.odebug-rescue
+REPAIR_LABEL=com.tanyou.odebug-rescue-repair
+DOMAINS=${ODEBUG_RESCUE_DOMAINS:-"system user/501"}
+MODE=${1:-}
+
+extract_jbroot() {
+    case "$1" in
+        */.jbroot-*)
+            prefix=${1%%/.jbroot-*}
+            suffix=${1#*/.jbroot-}
+            ident=${suffix%%/*}
+            case "$ident" in
+                ''|*[!A-Fa-f0-9]*) return 1 ;;
+            esac
+            printf '%s/.jbroot-%s\n' "$prefix" "$ident"
+            return 0
+            ;;
+    esac
+    return 1
+}
+
+find_jbroot() {
+    root=
+    root=$(extract_jbroot "${ODEBUG_RESCUE_JBROOT:-}" 2>/dev/null) && [ -d "$root" ] && { printf '%s\n' "$root"; return 0; }
+    root=$(extract_jbroot "${CFFIXED_USER_HOME:-}" 2>/dev/null) && [ -d "$root" ] && { printf '%s\n' "$root"; return 0; }
+    root=$(extract_jbroot "${HOME:-}" 2>/dev/null) && [ -d "$root" ] && { printf '%s\n' "$root"; return 0; }
+    root=$(extract_jbroot "$0" 2>/dev/null) && [ -d "$root" ] && { printf '%s\n' "$root"; return 0; }
+    if [ -d /var/jb ]; then
+        root=$(CDPATH= cd -P /var/jb 2>/dev/null && pwd -P)
+        root=$(extract_jbroot "$root" 2>/dev/null)
+        [ -n "$root" ] && [ -d "$root" ] && { printf '%s\n' "$root"; return 0; }
+    fi
+    for root in /private/var/containers/Bundle/Application/.jbroot-* \
+                /var/containers/Bundle/Application/.jbroot-*; do
+        [ -d "$root" ] || continue
+        [ -x "$root/usr/bin/odebugd" ] || continue
+        printf '%s\n' "$root"
+        return 0
+    done
+    return 1
+}
+
+JBROOT=${ODEBUG_RESCUE_JBROOT:-$(find_jbroot 2>/dev/null)}
+if [ -z "$JBROOT" ] || [ ! -d "$JBROOT" ]; then
+    printf 'odebug-rescue: cannot locate jbroot\n' >&2
+    exit 1
+fi
+
+LCTL=${ODEBUG_RESCUE_LAUNCHCTL:-"$JBROOT/usr/bin/launchctl"}
+TARGET_PLIST=${ODEBUG_RESCUE_TARGET_PLIST:-"$JBROOT/Library/LaunchDaemons/$LABEL.plist"}
+ODEBD=${ODEBUG_RESCUE_TARGET:-"$JBROOT/usr/bin/odebugd"}
+LOG=${ODEBUG_RESCUE_LOG:-"/var/mobile/Library/Logs/odebug-rescue.log"}
+STATE=${ODEBUG_RESCUE_COOLDOWN_FILE:-"$LOG.cooldown"}
+PORT=${ODEBUG_RESCUE_PORT:-${ODEBUGD_PORT:-4322}}
+COOLDOWN=${ODEBUG_RESCUE_COOLDOWN:-300}
+WAIT_ATTEMPTS=${ODEBUG_RESCUE_WAIT_ATTEMPTS:-6}
+PROBE=${ODEBUG_RESCUE_PORT_PROBE:-"$JBROOT/usr/libexec/odebug_rescue_launcher"}
+EARLY_PLIST=${ODEBUG_RESCUE_EARLY_PLIST:-"$JBROOT/basebin/LaunchDaemons/$EARLY_LABEL.plist"}
+EARLY_TEMPLATE=${ODEBUG_RESCUE_EARLY_TEMPLATE:-"$JBROOT/usr/share/odebugd/$EARLY_LABEL.plist"}
+
+log() {
+    log_dir=${LOG%/*}
+    [ "$log_dir" != "$LOG" ] && mkdir -p "$log_dir" 2>/dev/null
+    printf '%s odebug-rescue: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOG" 2>/dev/null
+}
+
+is_uint() {
+    case "$1" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+    return 0
+}
+
+registered_domain() {
+    label=$1
+    for domain in $DOMAINS; do
+        output=$("$LCTL" print "$domain/$label" 2>&1) || continue
+        actual=$(printf '%s\n' "$output" | sed -n "s|^[[:space:]]*\\([^ ]*\\)/$label = {.*|\\1|p" | head -n 1)
+        [ -n "$actual" ] || actual=$domain
+        printf '%s\n' "$actual"
+        return 0
+    done
+    return 1
+}
+
+job_registered() {
+    registered_domain_value=$(registered_domain "$1" 2>/dev/null) || return 1
+    [ -n "$registered_domain_value" ]
+}
+
+bootstrap_job() {
+    label=$1
+    plist=$2
+    job_registered "$label" && return 0
+
+    for domain in $DOMAINS; do
+        output=$("$LCTL" bootstrap "$domain" "$plist" 2>&1)
+        rc=$?
+        if [ "$rc" -eq 0 ] && job_registered "$label"; then
+            log "re-registered $label in $domain"
+            return 0
+        fi
+        log "bootstrap $domain failed for $label rc=$rc: $output"
+    done
+
+    output=$("$LCTL" load -w "$plist" 2>&1)
+    rc=$?
+    if [ "$rc" -eq 0 ] && job_registered "$label"; then
+        log "re-registered $label with legacy load"
+        return 0
+    fi
+    log "could not re-register $label; legacy load rc=$rc: $output"
+    return 1
+}
+
+job_snapshot() {
+    domain=$1
+    output=$("$LCTL" print "$domain/$LABEL" 2>&1) || return 1
+    state=$(printf '%s\n' "$output" | sed -n 's/^[[:space:]]*state = //p' | head -n 1)
+    pid=$(printf '%s\n' "$output" | sed -n 's/^[[:space:]]*pid = //p' | head -n 1)
+    [ -n "$state" ] || state=unknown
+    [ -n "$pid" ] || pid=0
+    printf '%s %s\n' "$state" "$pid"
+}
+
+port_healthy() {
+    if [ -x "$PROBE" ]; then
+        "$PROBE" --probe-port "$PORT" >/dev/null 2>&1
+        return $?
+    fi
+    for nc in "$JBROOT/usr/bin/nc" /usr/bin/nc /bin/nc; do
+        [ -x "$nc" ] || continue
+        "$nc" -z -w 1 127.0.0.1 "$PORT" >/dev/null 2>&1
+        return $?
+    done
+    return 1
+}
+
+job_healthy() {
+    domain=$1
+    snapshot=$(job_snapshot "$domain") || return 1
+    state=${snapshot%% *}
+    pid=${snapshot#* }
+    [ "$state" = running ] || return 1
+    is_uint "$pid" || return 1
+    [ "$pid" -gt 1 ] || return 1
+    kill -0 "$pid" 2>/dev/null || return 1
+    port_healthy
+}
+
+wait_for_current_health() {
+    attempt=0
+    while [ "$attempt" -lt "$WAIT_ATTEMPTS" ]; do
+        current=$(registered_domain "$LABEL" 2>/dev/null) || { sleep 1; attempt=$((attempt + 1)); continue; }
+        job_healthy "$current" && return 0
+        sleep 1
+        attempt=$((attempt + 1))
+    done
+    return 1
+}
+
+recovery_allowed() {
+    is_uint "$COOLDOWN" || COOLDOWN=300
+    [ "$COOLDOWN" -eq 0 ] && return 0
+    last=$(cat "$STATE" 2>/dev/null || printf '0')
+    is_uint "$last" || last=0
+    now=$(date '+%s' 2>/dev/null || printf '0')
+    is_uint "$now" || now=0
+    [ "$last" -eq 0 ] || [ $((now - last)) -ge "$COOLDOWN" ]
+}
+
+record_recovery_attempt() {
+    now=$(date '+%s' 2>/dev/null || printf '0')
+    state_dir=${STATE%/*}
+    [ "$state_dir" != "$STATE" ] && mkdir -p "$state_dir" 2>/dev/null
+    printf '%s\n' "$now" >"$STATE" 2>/dev/null || true
+}
+
+recover_registered_job() {
+    domain=$1
+    snapshot=$(job_snapshot "$domain" 2>/dev/null || printf 'unknown 0')
+    state=${snapshot%% *}
+    pid=${snapshot#* }
+    if ! recovery_allowed; then
+        log "registered $LABEL is unhealthy (domain=$domain state=$state pid=$pid port=$PORT); recovery suppressed by ${COOLDOWN}s cooldown"
+        return 1
+    fi
+    record_recovery_attempt
+    log "registered $LABEL is unhealthy (domain=$domain state=$state pid=$pid port=$PORT); kickstart -k"
+
+    output=$("$LCTL" kickstart -k "$domain/$LABEL" 2>&1)
+    rc=$?
+    if [ "$rc" -eq 0 ] && wait_for_current_health; then
+        current=$(registered_domain "$LABEL" 2>/dev/null || printf '%s' "$domain")
+        snapshot=$(job_snapshot "$current" 2>/dev/null || printf 'unknown 0')
+        log "recovered $LABEL after kickstart (domain=$current state=${snapshot%% *} pid=${snapshot#* } port=$PORT)"
+        return 0
+    fi
+    log "kickstart $domain failed or service stayed unhealthy rc=$rc: $output"
+
+    output=$("$LCTL" bootout "$domain/$LABEL" 2>&1)
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+        log "bootout $domain/$LABEL failed rc=$rc: $output"
+        return 1
+    fi
+    bootstrap_job "$LABEL" "$TARGET_PLIST" || return 1
+    if wait_for_current_health; then
+        current=$(registered_domain "$LABEL" 2>/dev/null || printf '%s' "$domain")
+        snapshot=$(job_snapshot "$current" 2>/dev/null || printf 'unknown 0')
+        log "recovered $LABEL after rebootstrapping (domain=$current state=${snapshot%% *} pid=${snapshot#* } port=$PORT)"
+        return 0
+    fi
+    log "rebootstrapped $LABEL but it is still unhealthy on port $PORT"
+    return 1
+}
+
+repair_early_plist() {
+    [ -f "$EARLY_TEMPLATE" ] || {
+        log "early plist template is missing: $EARLY_TEMPLATE"
+        return 1
+    }
+    early_dir=${EARLY_PLIST%/*}
+    [ -d "$early_dir" ] || {
+        log "basebin LaunchDaemons directory is missing: $early_dir"
+        return 1
+    }
+    if [ ! -f "$EARLY_PLIST" ] || grep -q '@JBROOT@' "$EARLY_PLIST"; then
+        temporary="$EARLY_PLIST.tmp.$$"
+        if grep -q '@JBROOT@' "$EARLY_TEMPLATE"; then
+            sed "s|@JBROOT@|$JBROOT|g" "$EARLY_TEMPLATE" >"$temporary" || return 1
+        else
+            cp "$EARLY_TEMPLATE" "$temporary" || return 1
+        fi
+        chown 0:0 "$temporary" 2>/dev/null || true
+        chmod 644 "$temporary" || return 1
+        mv -f "$temporary" "$EARLY_PLIST" || return 1
+        log "restored early LaunchDaemon plist: $EARLY_PLIST"
+    fi
+    bootstrap_job "$EARLY_LABEL" "$EARLY_PLIST" || return 1
+}
+
+diagnose() {
+    printf 'jbroot=%s\nlaunchctl=%s\nplist=%s\nearly_plist=%s\nearly_template=%s\nbinary=%s\nport=%s\nprobe=%s\nlog=%s\ncooldown_file=%s\n' \
+        "$JBROOT" "$LCTL" "$TARGET_PLIST" "$EARLY_PLIST" "$EARLY_TEMPLATE" "$ODEBD" "$PORT" "$PROBE" "$LOG" "$STATE"
+    for label in "$LABEL" "$EARLY_LABEL" "$REPAIR_LABEL"; do
+        for domain in $DOMAINS; do
+            if output=$("$LCTL" print "$domain/$label" 2>&1); then
+                actual=$(printf '%s\n' "$output" | sed -n "s|^[[:space:]]*\\([^ ]*\\)/$label = {.*|\\1|p" | head -n 1)
+                printf 'job=%s/%s registered%s\n' "$domain" "$label" "${actual:+ (effective domain $actual)}"
+            else
+                printf 'job=%s/%s absent\n' "$domain" "$label"
+            fi
+        done
+    done
+    if domain=$(registered_domain "$LABEL" 2>/dev/null); then
+        snapshot=$(job_snapshot "$domain" 2>/dev/null || printf 'unknown 0')
+        printf 'odebugd_domain=%s state=%s pid=%s\n' "$domain" "${snapshot%% *}" "${snapshot#* }"
+        if job_healthy "$domain"; then
+            printf 'odebugd_health=healthy port=%s\n' "$PORT"
+        else
+            printf 'odebugd_health=unhealthy port=%s\n' "$PORT"
+        fi
+    else
+        printf 'odebugd_health=not_registered port=%s\n' "$PORT"
+    fi
+}
+
+if [ "$MODE" = "--diagnose" ]; then
+    diagnose
+    exit 0
+fi
+
+if [ ! -x "$LCTL" ]; then
+    log "launchctl is missing or not executable: $LCTL"
+    exit 1
+fi
+if [ ! -f "$TARGET_PLIST" ]; then
+    log "target plist is missing: $TARGET_PLIST"
+    exit 1
+fi
+if [ ! -x "$ODEBD" ]; then
+    log "target binary is missing or not executable: $ODEBD"
+    exit 1
+fi
+
+if [ "$MODE" = "--repair-basebin" ]; then
+    repair_early_plist || exit 1
+fi
+
+domain=$(registered_domain "$LABEL" 2>/dev/null) || domain=
+if [ -z "$domain" ]; then
+    bootstrap_job "$LABEL" "$TARGET_PLIST" || exit 1
+    wait_for_current_health && exit 0
+    domain=$(registered_domain "$LABEL" 2>/dev/null) || exit 1
+    recover_registered_job "$domain"
+    exit $?
+fi
+
+job_healthy "$domain" && exit 0
+recover_registered_job "$domain"

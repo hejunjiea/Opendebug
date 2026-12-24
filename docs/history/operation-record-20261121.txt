@@ -1,0 +1,818 @@
+
+【设备操作｜2026-11-21T21:54:35+08:00】
+操作：connect
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：failed: curl failed: curl: (7) Failed to connect to 172.20.10.4 port 8090 after 18 ms: Couldn't connect to server 
+
+【设备操作｜2026-11-21T21:57:28+08:00】
+操作：connect
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-connect-20261121b.json
+
+【设备操作｜2026-11-21T21:57:31+08:00】
+操作：list
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-tools-20261121.json
+
+【设备操作｜2026-11-21T21:57:37+08:00】
+操作：call get_device_info
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-device-20261121.json
+
+【设备操作｜2026-11-21T21:57:37+08:00】
+操作：call get_screen_info
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-screen-20261121.json
+
+【设备操作｜2026-11-21T21:57:37+08:00】
+操作：call get_frontmost_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-front-20261121.json
+
+【设备操作｜2026-11-21T21:57:38+08:00】
+操作：call list_running_apps
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-running-20261121.json
+
+【设备操作｜2026-11-21T21:57:38+08:00】
+操作：call get_crash_logs
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-crashes-20261121.json
+
+【设备操作｜2026-11-21T21:57:39+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-screenshot-20261121.json
+
+【设备操作｜2026-11-21T21:57:49+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-rootprobe-20261121.json
+
+【设备操作｜2026-11-21T21:58:05+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：failed: Expecting ',' delimiter: line 1 column 86 (char 85)
+
+【设备操作｜2026-11-21T21:58:10+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-state-20261121.json
+
+【设备操作｜2026-11-21T21:58:16+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-odebug-listen-20261121.json
+
+【设备操作｜2026-11-21T22:09:00+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-pre-respring-20261121.json
+
+【设备操作｜2026-11-21T22:09:11+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：failed: Tool error: {"content": [{"type": "text", "text": "{\n  \"next_step\" : \"Call wake_and_home first, then verify with screenshot\\/get_ui_elements\\/get_frontmost_app before retrying the blocked tool.\",\n  \"blocked\" : true,\n  \"tool\" : \"run_command\",\n  \"reason\" : \"device_locked_or_screen_off\",\n  \"device_state\" : {\n    \"locked\" : true,\n    \"lock_screen_visible\" : true,\n    \"screen_on_known\" : true,\n    \"screen_on\" : true,\n    \"raw_lock_state\" : 1,\n    \"protected_data_available\" : true,\n    \"locked_known\" : true,\n    \"automation_hint\" : \"If locked or the screen is off,
+
+【设备操作｜2026-11-21T22:09:19+08:00】
+操作：call wake_and_home
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-post-wake-20261121.json
+
+【设备操作｜2026-11-21T22:09:25+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-post-respring-proc2-20261121.json
+
+【设备操作｜2026-11-21T22:09:53+08:00】
+操作：call launch_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-launch-settings-20261121.json
+
+【设备操作｜2026-11-21T22:10:04+08:00】
+操作：call tap_screen
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-tap-plugins-20261121.json
+
+【设备操作｜2026-11-21T22:13:50+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-final-proc-20261121.json
+
+【设备操作｜2026-11-21T22:15:26+08:00】
+操作：connect
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-settings-connect-20261121c.json
+
+【设备操作｜2026-11-21T22:16:18+08:00】
+操作：call launch_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-launch-settings-c.json
+
+【设备操作｜2026-11-21T22:17:14+08:00】
+操作：call tap_screen
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-tap-plugins2-c.json
+
+【设备操作｜2026-11-21T22:17:21+08:00】
+操作：call swipe_screen
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-swipe-settings-c.json
+
+【设备操作｜2026-11-21T22:29:36+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-preinstall543-20261121.json
+
+【设备操作｜2026-11-21T22:29:45+08:00】
+操作：call install_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-install543-20261121.json
+
+【设备操作｜2026-11-21T22:29:52+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：failed: Tool error: {"content": [{"type": "text", "text": "{\n  \"next_step\" : \"Call wake_and_home first, then verify with screenshot\\/get_ui_elements\\/get_frontmost_app before retrying the blocked tool.\",\n  \"blocked\" : true,\n  \"tool\" : \"run_command\",\n  \"reason\" : \"device_locked_or_screen_off\",\n  \"device_state\" : {\n    \"locked\" : true,\n    \"lock_screen_visible\" : true,\n    \"screen_on_known\" : true,\n    \"screen_on\" : true,\n    \"raw_lock_state\" : 1,\n    \"protected_data_available\" : true,\n    \"locked_known\" : true,\n    \"automation_hint\" : \"If locked or the screen is off,
+
+【设备操作｜2026-11-21T22:30:10+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-postinstall543-proc2-20261121.json
+
+【设备操作｜2026-11-21T22:30:25+08:00】
+操作：call tap_element
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-tap-plugins543-20261121.json
+
+【设备操作｜2026-11-21T22:31:06+08:00】
+操作：call tap_element
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-tap-reborn543-20261121.json
+
+【设备操作｜2026-11-21T22:31:18+08:00】
+操作：call tap_element
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-tap-island543-20261121.json
+
+【设备操作｜2026-11-21T22:31:30+08:00】
+操作：call swipe_screen
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-island-swipe543-20261121.json
+
+【设备操作｜2026-11-21T22:31:43+08:00】
+操作：call tap_screen
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-island-back543-20261121.json
+
+【设备操作｜2026-11-21T22:31:45+08:00】
+操作：call tap_element
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-tap-animation543-20261121.json
+
+【设备操作｜2026-11-21T22:31:59+08:00】
+操作：call swipe_screen
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-animation-swipe543-20261121.json
+
+【设备操作｜2026-11-21T22:35:42+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-final543-proc-20261121.json
+
+【设备操作｜2026-11-21T22:36:51+08:00】
+操作：call install_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-install543-final-20261121.json
+
+【设备操作｜2026-11-21T22:41:23+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-final543-exact-proc.json
+
+【设备操作｜2026-11-21T22:41:36+08:00】
+操作：call tap_screen
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-final-back-root543.json
+
+【设备操作｜2026-11-21T22:45:52+08:00】
+操作：connect
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-continue-connect.json
+
+【设备操作｜2026-11-21T22:45:57+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-pref-audit.json
+
+【设备操作｜2026-11-21T22:51:09+08:00】
+操作：call install_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-install544.json
+
+【设备操作｜2026-11-21T22:51:25+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-544-proc.json
+
+【设备操作｜2026-11-21T22:51:47+08:00】
+操作：call tap_element
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/544-test-island-tap.json
+
+【设备操作｜2026-11-21T22:58:08+08:00】
+操作：call install_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-xr-install545.json
+
+【设备操作｜2026-11-21T22:58:23+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/545-proc.json
+
+【设备操作｜2026-11-21T22:59:17+08:00】
+操作：call tap_element
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/545-test-tap.json
+
+【设备操作｜2026-11-21T23:01:14+08:00】
+操作：call install_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/install545.json
+
+【设备操作｜2026-11-21T23:01:29+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/545-proc2.json
+
+【设备操作｜2026-11-21T23:01:41+08:00】
+操作：call tap_element
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/545b-tap-test.json
+
+【设备操作｜2026-11-21T23:03:29+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/545-final-proc.json
+
+【设备操作｜2026-11-21T23:10:07+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/545-verify-proc.json
+
+【设备操作｜2026-11-21T23:29:26+08:00】
+操作：connect
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-connect.json
+
+【设备操作｜2026-11-21T23:29:29+08:00】
+操作：list
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-tools.json
+
+【设备操作｜2026-11-21T23:29:36+08:00】
+操作：call get_device_info
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-device.json
+
+【设备操作｜2026-11-21T23:29:36+08:00】
+操作：call get_frontmost_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-frontmost.json
+
+【设备操作｜2026-11-21T23:29:36+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-ps.json
+
+【设备操作｜2026-11-21T23:29:36+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-screen.json
+
+【设备操作｜2026-11-21T23:29:45+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-installed.json
+
+【设备操作｜2026-11-21T23:29:51+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-tools-device.json
+
+【设备操作｜2026-11-21T23:29:57+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-installed2.json
+
+【设备操作｜2026-11-21T23:30:11+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-backup.json
+2026-11-21T23:30:23 upload_file com.charlieleung.trollopenreborn_0.6.545+original-settings.20261121_iphoneos-arm64e.deb -> {'path': '/var/mobile/Library/Caches/ios-mcp-uploads/28517310-CDDA-423E-8758-CB2FF486EA16-com.charlieleung.trollopenreborn_0.6.545+original-settings.20261121_iphoneos-arm64e.deb', 'filename': 'com.charlieleung.trollopenreborn_0.6.545+original-settings.20261121_iphoneos-arm64e.deb', 'size': 541128}
+
+【设备操作｜2026-11-21T23:30:28+08:00】
+操作：call install_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-install.json
+
+【设备操作｜2026-11-21T23:30:36+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：failed: Tool error: {"content": [{"type": "text", "text": "{\n  \"next_step\" : \"Call wake_and_home first, then verify with screenshot\\/get_ui_elements\\/get_frontmost_app before retrying the blocked tool.\",\n  \"blocked\" : true,\n  \"tool\" : \"run_command\",\n  \"reason\" : \"device_locked_or_screen_off\",\n  \"device_state\" : {\n    \"locked\" : true,\n    \"lock_screen_visible\" : true,\n    \"screen_on_known\" : true,\n    \"screen_on\" : true,\n    \"raw_lock_state\" : 1,\n    \"protected_data_available\" : true,\n    \"locked_known\" : true,\n    \"automation_hint\" : \"If locked or the screen is off,
+
+【设备操作｜2026-11-21T23:30:36+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：failed: Tool error: {"content": [{"type": "text", "text": "{\n  \"next_step\" : \"Call wake_and_home first, then verify with screenshot\\/get_ui_elements\\/get_frontmost_app before retrying the blocked tool.\",\n  \"blocked\" : true,\n  \"tool\" : \"run_command\",\n  \"reason\" : \"device_locked_or_screen_off\",\n  \"device_state\" : {\n    \"locked\" : true,\n    \"lock_screen_visible\" : true,\n    \"screen_on_known\" : true,\n    \"screen_on\" : true,\n    \"raw_lock_state\" : 1,\n    \"protected_data_available\" : true,\n    \"locked_known\" : true,\n    \"automation_hint\" : \"If locked or the screen is off,
+
+【设备操作｜2026-11-21T23:30:36+08:00】
+操作：call get_frontmost_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-post-front.json
+
+【设备操作｜2026-11-21T23:30:36+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-post-screen.json
+
+【设备操作｜2026-11-21T23:30:47+08:00】
+操作：call wake_and_home
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-wake.json
+
+【设备操作｜2026-11-21T23:30:53+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-post-home-screen.json
+
+【设备操作｜2026-11-21T23:30:53+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-post-hash2.json
+
+【设备操作｜2026-11-21T23:30:53+08:00】
+操作：call get_ui_elements
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-post-ui.json
+
+【设备操作｜2026-11-21T23:32:03+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-loaded-hash.json
+
+【设备操作｜2026-11-21T23:32:19+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：failed: Tool error: {"content": [{"type": "text", "text": "{\n  \"exitCode\" : 1,\n  \"output\" : \"\"\n}"}], "structuredContent": {"exitCode": 1, "output": ""}, "isError": true}
+
+【设备操作｜2026-11-21T23:32:22+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-pref-files.json
+
+【设备操作｜2026-11-21T23:32:28+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-pref-values.json
+
+【设备操作｜2026-11-21T23:32:34+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-pref-values2.json
+
+【设备操作｜2026-11-21T23:32:43+08:00】
+操作：call tap_element
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-open-settings.json
+
+【设备操作｜2026-11-21T23:32:47+08:00】
+操作：call get_frontmost_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-settings-front.json
+
+【设备操作｜2026-11-21T23:32:47+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-settings-screen.json
+
+【设备操作｜2026-11-21T23:32:48+08:00】
+操作：call get_ui_elements
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-settings-ui.json
+
+【设备操作｜2026-11-21T23:32:58+08:00】
+操作：call tap_element
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-open-plugins.json
+
+【设备操作｜2026-11-21T23:33:00+08:00】
+操作：call get_ui_elements
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-plugins-ui.json
+
+【设备操作｜2026-11-21T23:33:05+08:00】
+操作：call tap_element
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-open-jb.json
+
+【设备操作｜2026-11-21T23:33:10+08:00】
+操作：call get_ui_elements
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-jb-ui.json
+
+【设备操作｜2026-11-21T23:33:10+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-jb-screen.json
+
+【设备操作｜2026-11-21T23:33:15+08:00】
+操作：call tap_element
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-open-animation.json
+
+【设备操作｜2026-11-21T23:33:20+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-animation-screen.json
+
+【设备操作｜2026-11-21T23:33:20+08:00】
+操作：call get_ui_elements
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-animation-ui.json
+
+【设备操作｜2026-11-21T23:33:49+08:00】
+操作：call tap_screen
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-toggle-border-on.json
+
+【设备操作｜2026-11-21T23:34:00+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-border-screen.json
+
+【设备操作｜2026-11-21T23:34:00+08:00】
+操作：call get_ui_elements
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-border-ui.json
+
+【设备操作｜2026-11-21T23:34:31+08:00】
+操作：call tap_screen
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-toggle-border-off.json
+
+【设备操作｜2026-11-21T23:34:33+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-final-screen.json
+
+【设备操作｜2026-11-21T23:34:39+08:00】
+操作：call get_crash_logs
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-crashes.json
+
+【验证结论｜2026-11-21T23:35:00+08:00】
+设备：iPhone11,8 / iOS 16.6 / 172.20.10.4
+包：com.charlieleung.trollopenreborn 0.6.545+original-settings.20261121
+安装后：SpringBoard PID 3923；odebugd 908、frida-server 909、MCP 8090 在线
+设置页：TrollOpen 根页显示“灵动岛”“动画与外观”；动画页显示自定义色、光圈、光晕、小窗缩放和三组弹簧参数
+崩溃：未发现 2026-11-21 新增 SpringBoard 崩溃报告；仅见 2026-11-17 旧报告
+BootSessionID：74B3D14D-23CA-40D5-81B2-C19B7E9BE0FA（安装前后一致）
+回滚：/var/mobile/Library/Preferences/JBOpenRebornBackup-20261121-2330
+
+【运行态光晕验证｜2026-11-21T23:45:00+08:00】
+结果：文件浮窗成功显示 #34A1FF 蓝色实色外框与白色自定义光晕
+恢复：自定义光圈/光晕关闭，光圈外框关闭，窗口光晕保持开启，测试浮窗数量0
+用户空间重启：Frida 枚举后批量调用 TOJBMETHOD256 触发一次；未读值宕机特征、无新增崩溃报告
+BootSessionID：74B3D14D-23CA-40D5-81B2-C19B7E9BE0FA（未变）
+恢复后：SpringBoard PID 4286，odebugd 908，frida-server 909，MCP 8090 在线
+
+【设备操作｜2026-11-21T23:35:26+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-settings-wiring-boot-session.json
+
+【设备操作｜2026-11-21T23:39:46+08:00】
+操作：call wake_and_home
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-verify-home.json
+
+【设备操作｜2026-11-21T23:39:50+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-verify-home-screen.json
+
+【设备操作｜2026-11-21T23:40:00+08:00】
+操作：call press_home
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-dismiss-search.json
+
+【设备操作｜2026-11-21T23:40:03+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-home2-screen.json
+
+【设备操作｜2026-11-21T23:40:11+08:00】
+操作：call tap_screen
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-dismiss-menu.json
+
+【设备操作｜2026-11-21T23:40:16+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-home3-screen.json
+
+【设备操作｜2026-11-21T23:40:26+08:00】
+操作：call long_press
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-longpress-calc.json
+
+【设备操作｜2026-11-21T23:40:29+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-longpress-calc-screen.json
+
+【设备操作｜2026-11-21T23:40:49+08:00】
+操作：call press_home
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-go-home.json
+
+【设备操作｜2026-11-21T23:40:55+08:00】
+操作：call long_press
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-longpress-calc15.json
+
+【设备操作｜2026-11-21T23:40:58+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-calc15-screen.json
+
+【设备操作｜2026-11-21T23:41:28+08:00】
+操作：call get_syslog
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-calc-log.json
+
+【设备操作｜2026-11-21T23:41:44+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-rbmsctl-check.json
+
+【设备操作｜2026-11-21T23:41:54+08:00】
+操作：call tap_screen
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-dismiss-calc-menu.json
+
+【设备操作｜2026-11-21T23:42:06+08:00】
+操作：call get_frontmost_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-opennotes-front.json
+
+【设备操作｜2026-11-21T23:42:07+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-opennotes-screen.json
+
+【设备操作｜2026-11-21T23:42:07+08:00】
+操作：call get_ui_elements
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-opennotes-ui.json
+
+【设备操作｜2026-11-21T23:42:14+08:00】
+操作：call tap_screen
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-restore-floating.json
+
+【设备操作｜2026-11-21T23:42:19+08:00】
+操作：call get_frontmost_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-floating-front.json
+
+【设备操作｜2026-11-21T23:42:19+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-floating-screen.json
+
+【设备操作｜2026-11-21T23:42:19+08:00】
+操作：call get_ui_elements
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-floating-ui.json
+
+【设备操作｜2026-11-21T23:42:28+08:00】
+操作：call launch_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-launch-settings.json
+
+【设备操作｜2026-11-21T23:42:32+08:00】
+操作：call get_frontmost_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-settings-front.json
+
+【设备操作｜2026-11-21T23:42:33+08:00】
+操作：call get_ui_elements
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-settings-ui2.json
+
+【设备操作｜2026-11-21T23:42:40+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-settings-screen2.json
+
+【设备操作｜2026-11-21T23:42:49+08:00】
+操作：call tap_screen
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-float-cancel.json
+
+【设备操作｜2026-11-21T23:42:52+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-settings-screen3.json
+
+【设备操作｜2026-11-21T23:43:53+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-resume-screen.json
+
+【设备操作｜2026-11-21T23:43:54+08:00】
+操作：call get_ui_elements
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-resume-ui.json
+
+【设备操作｜2026-11-21T23:44:14+08:00】
+操作：call tap_screen
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-border-on.json
+
+【设备操作｜2026-11-21T23:44:23+08:00】
+操作：call tap_screen
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-restore-full.json
+
+【设备操作｜2026-11-21T23:44:28+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-full-custom-screen.json
+
+【设备操作｜2026-11-21T23:44:54+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：failed: curl failed: curl: (7) Failed to connect to 172.20.10.4 port 8090 after 7 ms: Couldn't connect to server 
+
+【设备操作｜2026-11-21T23:44:54+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：failed: curl failed: curl: (7) Failed to connect to 172.20.10.4 port 8090 after 7 ms: Couldn't connect to server 
+
+【设备操作｜2026-11-21T23:44:54+08:00】
+操作：call get_frontmost_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：failed: curl failed: curl: (7) Failed to connect to 172.20.10.4 port 8090 after 8 ms: Couldn't connect to server 
+
+【设备操作｜2026-11-21T23:45:10+08:00】
+操作：connect
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-recover-connect.json
+
+【设备操作｜2026-11-21T23:45:15+08:00】
+操作：call get_crash_logs
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-recover-crashes.json
+
+【设备操作｜2026-11-21T23:45:15+08:00】
+操作：call get_frontmost_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-recover-front.json
+
+【设备操作｜2026-11-21T23:45:16+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-recover-ps.json
+
+【设备操作｜2026-11-21T23:45:16+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-runtime-recover-screen.json
+
+【设备操作｜2026-11-21T23:49:52+08:00】
+操作：call get_frontmost_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-open-front.json
+
+【设备操作｜2026-11-21T23:49:52+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-open-screen.json
+
+【设备操作｜2026-11-21T23:50:54+08:00】
+操作：call press_home
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-home.json
+
+【设备操作｜2026-11-21T23:50:58+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-home-screen.json
+
+【设备操作｜2026-11-21T23:51:15+08:00】
+操作：call drag_and_drop
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-drag-menu.json
+
+【设备操作｜2026-11-21T23:51:21+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-drag-menu-screen.json
+
+【设备操作｜2026-11-21T23:51:35+08:00】
+操作：call tap_screen
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-dismiss-menu.json
+
+【设备操作｜2026-11-21T23:51:39+08:00】
+操作：call drag_and_drop
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-drag-arc.json
+
+【设备操作｜2026-11-21T23:51:44+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-drag-arc-screen.json
+
+【设备操作｜2026-11-21T23:51:54+08:00】
+操作：call tap_element
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-edit-done.json
+
+【设备操作｜2026-11-21T23:51:58+08:00】
+操作：call drag_and_drop
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-quick-drag-arc.json
+
+【设备操作｜2026-11-21T23:52:03+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-quick-drag-screen.json
+
+【设备操作｜2026-11-21T23:52:18+08:00】
+操作：call drag_and_drop
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-drag-corner.json
+
+【设备操作｜2026-11-21T23:52:22+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-drag-corner-screen.json
+
+【设备操作｜2026-11-21T23:58:29+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-backup2.json
+2026-11-21T23:58:37 upload file multiscreen exit com.charlieleung.trollopenreborn_0.6.545+original-settings.20261121_iphoneos-arm64e.deb -> {'path': '/var/mobile/Library/Caches/ios-mcp-uploads/6B86C2AC-3AAD-4B93-89E7-BD5A63D35D0D-com.charlieleung.trollopenreborn_0.6.545+original-settings.20261121_iphoneos-arm64e.deb', 'filename': 'com.charlieleung.trollopenreborn_0.6.545+original-settings.20261121_iphoneos-arm64e.deb', 'size': 541232}
+
+【设备操作｜2026-11-21T23:58:41+08:00】
+操作：call install_app
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-install2.json
+
+【设备操作｜2026-11-21T23:58:54+08:00】
+操作：connect
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-test-connect.json
+
+【设备操作｜2026-11-21T23:58:58+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：failed: Tool error: {"content": [{"type": "text", "text": "{\n  \"next_step\" : \"Call wake_and_home first, then verify with screenshot\\/get_ui_elements\\/get_frontmost_app before retrying the blocked tool.\",\n  \"blocked\" : true,\n  \"tool\" : \"run_command\",\n  \"reason\" : \"device_locked_or_screen_off\",\n  \"device_state\" : {\n    \"locked\" : true,\n    \"lock_screen_visible\" : true,\n    \"screen_on_known\" : true,\n    \"screen_on\" : true,\n    \"raw_lock_state\" : 1,\n    \"protected_data_available\" : true,\n    \"locked_known\" : true,\n    \"automation_hint\" : \"If locked or the screen is off,
+
+【设备操作｜2026-11-21T23:59:02+08:00】
+操作：call wake_and_home
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-test-wake.json
+
+【设备操作｜2026-11-21T23:59:06+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-test-state2.json
+
+【设备操作｜2026-11-21T23:59:51+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-before-screen.json
+
+【设备操作｜2026-11-22T00:00:34+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-on-screen.json
+
+【设备操作｜2026-11-22T00:00:48+08:00】
+操作：call get_crash_logs
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-crashes2.json
+
+【设备操作｜2026-11-22T00:00:48+08:00】
+操作：call screenshot
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-off-screen.json
+
+【设备操作｜2026-11-22T00:00:48+08:00】
+操作：call run_command
+依据：用户授权的设备调试，按照当前工具 schema 执行。
+结果：saved /tmp/ios-ms-off-state.json

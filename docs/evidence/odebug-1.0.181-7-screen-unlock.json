@@ -1,0 +1,35 @@
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"scale\" : 3,\n  \"orientation\" : \"portrait\",\n  \"pixel_height\" : 2796,\n  \"device_state\" : {\n    \"locked\" : true,\n    \"lock_screen_visible\" : true,\n    \"screen_on_known\" : true,\n    \"screen_on\" : true,\n    \"raw_lock_state\" : 3,\n    \"protected_data_available\" : true,\n    \"locked_known\" : true,\n    \"automation_hint\" : \"If locked or the screen is off, do not assume one Home press reaches the Home screen. Use wake_and_home, or press Power then Home, or press Home twice, then verify with screenshot\\/get_ui_elements.\"\n  },\n  \"width\" : 430,\n  \"coordinate_space_hint\" : \"width\\/height are fixed screen points, independent of interface orientation — the coordinate space used by tap_screen, swipe_screen, long_press, double_tap and drag_and_drop. The screenshot tool already returns point-sized images, so coordinates read off a screenshot are used directly, without dividing by scale.\",\n  \"native_scale\" : 3,\n  \"locked\" : true,\n  \"height\" : 932,\n  \"screen_on\" : true,\n  \"coordinate_space\" : \"fixed\",\n  \"pixel_width\" : 1290\n}"
+      }
+    ],
+    "structuredContent": {
+      "scale": 3,
+      "orientation": "portrait",
+      "pixel_height": 2796,
+      "device_state": {
+        "locked": true,
+        "lock_screen_visible": true,
+        "screen_on_known": true,
+        "screen_on": true,
+        "raw_lock_state": 3,
+        "protected_data_available": true,
+        "locked_known": true,
+        "automation_hint": "If locked or the screen is off, do not assume one Home press reaches the Home screen. Use wake_and_home, or press Power then Home, or press Home twice, then verify with screenshot/get_ui_elements."
+      },
+      "width": 430,
+      "coordinate_space_hint": "width/height are fixed screen points, independent of interface orientation — the coordinate space used by tap_screen, swipe_screen, long_press, double_tap and drag_and_drop. The screenshot tool already returns point-sized images, so coordinates read off a screenshot are used directly, without dividing by scale.",
+      "native_scale": 3,
+      "locked": true,
+      "height": 932,
+      "screen_on": true,
+      "coordinate_space": "fixed",
+      "pixel_width": 1290
+    }
+  }
+}

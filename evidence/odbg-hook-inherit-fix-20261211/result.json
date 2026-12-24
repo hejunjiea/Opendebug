@@ -1,0 +1,55 @@
+{
+  "schema": "odebug-hook-inherit-fix-v1",
+  "date": "2026-12-11",
+  "problem": {
+    "symptom": "在副本运行时对 TOJBFloatingNativeWindowView 挂 031/251/028 trace 后，建窗日志一律为 0，且副本浮窗 frame=(221,616,0,0) 不可见",
+    "rootCause": "hook body 用 object_getClass(self) 取接收者实际类，而建窗时接收者是子类 TOJBFloatingNativeSceneReceiver；tan_hookOrigFor 只比精确类匹配槽位 → 返回 NULL → 值返回模板回退 0 且完全不调用原方法，等于篡改业务结果",
+    "misdiagnosis": "初次据此判断副本尺寸计算为 0 是业务分叉；清除 hook 后同一对象 frame=(88,327,267,578)，证明差异来自工具而非复刻代码"
+  },
+  "fix": {
+    "file": "TANHookConsole.m",
+    "changes": [
+      "tan_hookOrigFor 沿 class_getSuperclass 继承链就近查找槽位（子类自身也被 hook 时优先命中子类槽位）",
+      "v@:BB / {CGSize=dd}@:d / {CGSize=dd}@:dd / d@: / d@:dd 五个模板的 orig 为空时改为 objc_msgSend 直调原方法，不再返回 0 或跳过原方法"
+    ],
+    "tests": {
+      "python": "211/211 OK（python3 -m unittest discover -s tests -p 'test_*.py'）",
+      "hookHost": "tests/test_hook_metadata_only.sh PASS；新增子类继承值返回断言（TOJBChild009 调用父类 {CGPoint, CGSize} 模板返回 (7,10)），修前会跳过原方法返回 (0,0)",
+      "harnessFix": "该测试脚本补编 TANReconIndex.m（上一轮加入 TANIdxHintForSelector 后未同步）"
+    },
+    "version": {
+      "control": "1.0.199 → 1.0.200",
+      "gVersion": "1.0.199 → 1.0.200"
+    },
+    "package": {
+      "path": "packages/com.tanyou.odebug_1.0.200-1+debug_iphoneos-arm64e.deb",
+      "sha256": "e42e7fcbaa75142171642c379a10d8a71d4d10ae75a37e8770689f2be87ef578",
+      "installed": "scp /tmp/install.deb + root !dpkg；dpkg-query 1.0.200-1+debug；!restart 后守护进程 1.0.200（PID 37874）"
+    }
+  },
+  "deviceVerification": {
+    "runtime": "replica（1H03cL，TrollOpenJBReplica + TrollOpenKeyboardReplica + AATrollOpenUnlock 在载）",
+    "springBoard": 37995,
+    "hooks": [
+      "TOJBFloatingNativeWindowView TOJBMETHOD031:",
+      "TOJBFloatingNativeWindowView TOJBMETHOD031:minimumScale:",
+      "TOJBFloatingNativeWindowView TOJBMETHOD251",
+      "TOJBFloatingNativeWindowView TOJBMETHOD028:minimumScale:",
+      "TOJBRestoredFloatingWindow TOJBMETHOD054:swapPositionIfPossible:"
+    ],
+    "traceValues": {
+      "031": "size=(266.6000,577.8400)",
+      "251": "0.6200",
+      "028": "scale=0.6200 minimumScale=0.2000 => 0.6200",
+      "054": "arg0=0x1 arg1=0x0"
+    },
+    "baselineCheck": "PASS=4 DIFF=0 MISSING=0",
+    "windowFrame": "(88,327,267,578)",
+    "screenshots": [
+      "replica-window-with-hooks.jpg（从屏内可见备忘录浮窗）",
+      "replica-window-clean.jpg（清 hook 对照，同几何）",
+      "hook-bug-zero-window.jpg（修前 0×0 窗口）"
+    ]
+  },
+  "conclusion": "值返回 trace 模板必须保证原方法一定被执行且返回值原样转发；接收者为子类时也成立。本修复后副本侧 031/251/028/054 与原版基线全部一致。"
+}

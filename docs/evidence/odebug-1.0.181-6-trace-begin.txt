@@ -1,0 +1,5 @@
+[34mODebug 调试控制台[0m: 输入 help 看命令菜单（可连续输入多条）
+✅ 证据会话已开始
+名称: odebug-181-6-trace-smoke
+文件: /var/mobile/Library/Preferences/ODebugRE/20261125-101653-odebug-181-6-trace-smoke.json
+后续命令的文本输出会写入 JSON；end 后生成完整快照。

@@ -1,0 +1,31 @@
+{
+  "name": "notification-card",
+  "required_inputs": [
+    "title",
+    "message",
+    "icon",
+    "appName"
+  ],
+  "ignored_inputs": [],
+  "required_commands": [
+    "!re module",
+    "!re ui",
+    "!re vc",
+    "!re selector",
+    "!re snapshot"
+  ],
+  "steps": [
+    "!re module TrollOpen",
+    "!re ui RBDynamicIsland",
+    "!re vc top",
+    "!re trace clear"
+  ],
+  "ignored_fields": [
+    "pid",
+    "object",
+    "objectValue",
+    "implementation",
+    "slide",
+    "address"
+  ]
+}

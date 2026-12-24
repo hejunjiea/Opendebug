@@ -2,12 +2,27 @@
 .theos/
 packages/
 *.deb
+__pycache__/
+*.py[cod]
 
 # macOS
 .DS_Store
+
+# 本地编辑器/分享缓存
+.trae/
+.trae-html-share-packages/
+.screenshots/
 
 # 本地备份 / 临时文件
 *.bak
 *.bak-*
 *.orig
 *~#
+TOKEN=*
+.odebug_token
+
+# 本地 IDA/复刻取证包含专有伪代码和源码片段，默认不提交
+analysis/
+
+# 博客为独立仓库，父仓库不跟踪
+blog-site/

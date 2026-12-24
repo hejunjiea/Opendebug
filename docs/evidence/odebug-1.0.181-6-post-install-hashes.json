@@ -1,0 +1,16 @@
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"exitCode\" : 0,\n  \"output\" : \"5b9bf4de15d53ca99c3401971e05dcd8502f1ddb645333ae9251b0fb4fb82484  \\/private\\/var\\/containers\\/Bundle\\/Application\\/.jbroot-D4B99EF7D359129C\\/usr\\/lib\\/TweakInject\\/ODebug.dylib\\nff2c2a02ebf23fe55dcf080a38eaa1e920cb4e01f0eb15fed7b8532a71bab6e5  \\/private\\/var\\/containers\\/Bundle\\/Application\\/.jbroot-D4B99EF7D359129C\\/usr\\/bin\\/odebugd\\n\"\n}"
+      }
+    ],
+    "structuredContent": {
+      "exitCode": 0,
+      "output": "5b9bf4de15d53ca99c3401971e05dcd8502f1ddb645333ae9251b0fb4fb82484  /private/var/containers/Bundle/Application/.jbroot-D4B99EF7D359129C/usr/lib/TweakInject/ODebug.dylib\nff2c2a02ebf23fe55dcf080a38eaa1e920cb4e01f0eb15fed7b8532a71bab6e5  /private/var/containers/Bundle/Application/.jbroot-D4B99EF7D359129C/usr/bin/odebugd\n"
+    }
+  }
+}

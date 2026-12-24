@@ -1,0 +1,43 @@
+# !idx 真机验证记录（2026-12-11，SB37403 原版运行时，未切运行组）
+
+## 载入与查询
+AUTH <token> !idx load
+✅ 索引已载入 classes=77 methods=1045
+
+AUTH <token> !idx status
+索引 /var/mobile/Library/Caches/ios-mcp-uploads/...-odbg-recon-index.json：classes=77 methods=1045 可映射签名=1023 已复刻=93
+
+AUTH <token> !idx find TOJBMETHOD054:swapPositionIfPossible:
+按 selector 命中：
+TOJBClass012 TOJBMETHOD054:swapPositionIfPossible:  v@:BB  [未复刻]  复刻代码引用: FloatingWindow/Restored/TOJBRestoredFloatingWindow.h, FloatingWindow/Restored/TOJBRestoredFloatingWindow.m, FloatingWindow/Restored/TOJBRestoredFloatingWindowManager.h
+
+AUTH <token> !idx find TOJBMETHOD251
+TOJBClass012 TOJBMETHOD251  d@:  [未复刻]  复刻代码引用: FloatingWindow/Integration/TOJBFloatingNativeSceneReceiver.m, FloatingWindow/Integration/TOJBFloatingNativeWindowView.h, FloatingWindow/Integration/TOJBFloatingNativeWindowView.m
+
+AUTH <token> !idx check TOJBClass012 TOJBMETHOD031:
+TOJBClass012 TOJBMETHOD031:
+  运行时={CGSize=dd}@:d
+  声明={CGSize=dd}@:d
+  ⇒ MATCH（声明与运行时一致）
+  trace 模板支持
+
+## !hook 自带索引提示
+AUTH <token> !hook TOJBClass012 TOJBMETHOD251 --ttl 300
+OK: 已 hook TOJBClass012.TOJBMETHOD251（300 秒后自动恢复）
+[!idx] TOJBClass012 TOJBMETHOD251  d@:  [未复刻]  复刻代码引用: FloatingWindow/Integration/TOJBFloatingNativeSceneReceiver.m, FloatingWindow/Integration/TOJBFloatingNativeWindowView.h, FloatingWindow/Integration/TOJBFloatingNativeWindowView.m
+
+## 基线对照（不切回原版）
+AUTH <token> !idx base load /var/mobile/Library/Caches/ios-mcp-uploads/...-odbg-baseline-trollopenjb.json
+基线 ...：4 条
+
+AUTH <token> !idx base check
+基线对照 ...：PASS=4 DIFF=0 MISSING=0
+PASS TOJBMETHOD031: 含 "size=(266.6000,577.8400)"
+PASS TOJBMETHOD251 含 "=> 0.6200"
+PASS TOJBMETHOD028:minimumScale: 含 "=> 0.6200"
+PASS TOJBMETHOD054:swapPositionIfPossible: 含 "arg0=0x1 arg1=0x0"
+
+## 清理
+!re trace clear → OK: 已恢复 5 个 hook；!re trace list → (无活跃 hook)
+kill_app com.apple.mobilenotes → Killed；桌面无浮窗
+marker=ABSENT；SB37403；tojb-replica-control status = original_denied=0 replica_denied=3

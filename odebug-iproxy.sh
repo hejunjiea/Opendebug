@@ -2,7 +2,7 @@
 # 转发设备 4321 端口到电脑 127.0.0.1:4321（需手机 USB 插着 + 已装 idevice 工具）
 # 用途：在电脑上连接 ODebug越狱插件 调试控制台
 # 用法: ./iproxy.sh
-PORT=4321
+PORT=4322
 
 # 启动前检测端口是否已被占用（避免 Address already in use）
 if lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1; then

@@ -1,0 +1,46 @@
+{
+  "bootSessionID" : "CB8F5A18-8262-445F-A811-7AA40BBBAD6C",
+  "bundleIdentifier" : "com.apple.springboard",
+  "endedAt" : "2026-11-25T02:32:34.944Z",
+  "executable" : "\/System\/Library\/CoreServices\/SpringBoard.app\/SpringBoard",
+  "format" : "odebug-re-evidence-v1",
+  "inputs" : {
+
+  },
+  "name" : "odebug-181-9-direct-hook-smoke",
+  "outputBytes" : 138,
+  "pid" : 43635,
+  "process" : "SpringBoard",
+  "records" : [
+    {
+      "command" : "!hook list",
+      "endedAt" : "2026-11-25T02:32:34.003Z",
+      "output" : "(无活跃 hook)\n",
+      "startedAt" : "2026-11-25T02:32:33.530Z",
+      "truncated" : false
+    },
+    {
+      "command" : "!unhook NSObject missingEvidenceSmoke:",
+      "endedAt" : "2026-11-25T02:32:34.472Z",
+      "output" : "FAIL: 未 hook\n",
+      "startedAt" : "2026-11-25T02:32:34.007Z",
+      "truncated" : false
+    },
+    {
+      "command" : "!re trace list",
+      "endedAt" : "2026-11-25T02:32:34.930Z",
+      "output" : "(无活跃 hook)\n",
+      "startedAt" : "2026-11-25T02:32:34.475Z",
+      "truncated" : false
+    },
+    {
+      "command" : "!re evidence end",
+      "endedAt" : "2026-11-25T02:32:34.941Z",
+      "output" : "✅ 证据会话已结束\n文件: \/var\/mobile\/Library\/Preferences\/ODebugRE\/20261125-103222-odebug-181-9-direct-hook-smoke.json\n",
+      "startedAt" : "2026-11-25T02:32:34.941Z",
+      "truncated" : false
+    }
+  ],
+  "startedAt" : "2026-11-25T02:32:22.191Z",
+  "truncated" : false
+}

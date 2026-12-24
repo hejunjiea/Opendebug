@@ -1,0 +1,8 @@
+ODebug 常驻调试服务 odebugd 1.0.181（进程ID 42660，超级用户，端口 4322）— 安全模式下也可用
+输入 help 看命令菜单（可连续输入多条）
+odebugd 1.0.181  进程ID=42660  用户ID=0  有效用户ID=0  监听=0.0.0.0:4322  启动时间戳=1795572933
+jbroot: /var/containers/Bundle/Application/.jbroot-D4B99EF7D359129C
+系统内核: Darwin 23.2.0 Darwin Kernel Version 23.2.0: Sun Nov 12 06:35:58 PST 2023; root:xnu-10002.60.75.0.3~27/RELEASE_ARM64_T8122 (iPhone16,2)
+BootSessionID: CB8F5A18-8262-445F-A811-7AA40BBBAD6C
+设备启动于 78.67 小时前
+日志: /var/containers/Bundle/Application/.jbroot-D4B99EF7D359129C/var/log/odebugd.log

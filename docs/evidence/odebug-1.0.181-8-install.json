@@ -1,0 +1,12 @@
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Installed DEB package from /var/mobile/Library/Caches/ios-mcp-uploads/2567364F-4B3F-4E34-8D1D-9E8DA416645E-odebug-1.0.181-8.deb"
+      }
+    ]
+  }
+}

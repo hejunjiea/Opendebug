@@ -1,0 +1,24 @@
+{
+  "schema": "odebug-cgrect-template-v1",
+  "date": "2026-12-11",
+  "change": {
+    "file": "TANHookConsole.m",
+    "template": "{CGRect={CGPoint=dd}{CGSize=dd}}@: → tan_hook_Rect0",
+    "behavior": "记录返回值 rect=(x,y,w,h)，orig 为空时 objc_msgSend 直调原方法；不改参数、不读其他 getter",
+    "reason": "原版 TOJBMETHOD274（parent/root/主屏 bounds 回退）返回 CGRect，旧模板集不支持，无法取同值基线",
+    "tests": {
+      "python": "212/212 OK（新增 test_hook_abi_templates::test_rect_returning_handler_forwards_once_and_logs_origin_and_size）",
+      "hookHost": "tests/test_hook_metadata_only.sh PASS"
+    }
+  },
+  "version": {
+    "control": "1.0.200 → 1.0.201",
+    "gVersion": "1.0.200 → 1.0.201",
+    "package": "packages/com.tanyou.odebug_1.0.201-1+debug_iphoneos-arm64e.deb",
+    "sha256": "1b0a47892efcf6cfb65b6e3428389dc04347368a02997dcf2f1d47cc0a0c1846"
+  },
+  "device": {
+    "install": "scp /tmp/install.deb + root !dpkg；dpkg-query 1.0.201-1+debug；!restart 后 odebugd 1.0.201（PID 38995）",
+    "verify": "!idx check TOJBClass012 TOJBMETHOD274 → 运行时与声明同为 {CGRect={CGPoint=dd}{CGSize=dd}}@:，trace 模板支持；!hook 接受"
+  }
+}

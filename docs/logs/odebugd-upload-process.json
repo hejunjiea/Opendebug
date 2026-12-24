@@ -1,0 +1,16 @@
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"exitCode\" : 0,\n  \"output\" : \"42549 Wed Nov 25 10:14:04 2026           00:20  18960 \\/var\\/containers\\/Bundle\\/Application\\/.jbroot-D4B99EF7D359129C\\/usr\\/bin\\/odebugd\\n42571 Wed Nov 25 10:14:24 2026           00:00      0 mcp-logreader --seconds 60 --max-lines 300 --process odebugd --level debug\\n\"\n}"
+      }
+    ],
+    "structuredContent": {
+      "exitCode": 0,
+      "output": "42549 Wed Nov 25 10:14:04 2026           00:20  18960 /var/containers/Bundle/Application/.jbroot-D4B99EF7D359129C/usr/bin/odebugd\n42571 Wed Nov 25 10:14:24 2026           00:00      0 mcp-logreader --seconds 60 --max-lines 300 --process odebugd --level debug\n"
+    }
+  }
+}

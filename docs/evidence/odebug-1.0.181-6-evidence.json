@@ -1,0 +1,25 @@
+{
+  "bootSessionID" : "CB8F5A18-8262-445F-A811-7AA40BBBAD6C",
+  "bundleIdentifier" : "com.apple.springboard",
+  "endedAt" : "2026-11-25T02:16:36.429Z",
+  "executable" : "\/System\/Library\/CoreServices\/SpringBoard.app\/SpringBoard",
+  "format" : "odebug-re-evidence-v1",
+  "inputs" : {
+
+  },
+  "name" : "odebug-181-6-output-smoke",
+  "outputBytes" : 101,
+  "pid" : 42801,
+  "process" : "SpringBoard",
+  "records" : [
+    {
+      "command" : "!re evidence end",
+      "endedAt" : "2026-11-25T02:16:36.420Z",
+      "output" : "✅ 证据会话已结束\n文件: \/var\/mobile\/Library\/Preferences\/ODebugRE\/20261125-101629-odebug-181-6-output-smoke.json\n",
+      "startedAt" : "2026-11-25T02:16:36.420Z",
+      "truncated" : false
+    }
+  ],
+  "startedAt" : "2026-11-25T02:16:29.589Z",
+  "truncated" : false
+}

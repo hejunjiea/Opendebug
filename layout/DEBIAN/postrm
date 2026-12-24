@@ -21,6 +21,14 @@ remove|purge|disappear)
     if [ -f "$SVC" ]; then
         launchctl unload -w "$SVC" 2>/dev/null
     fi
+    # 早期救援 job 可能与普通 daemon 在不同域；逐个尝试但不影响卸载结果。
+    LCTL=/var/jb/bin/launchctl
+    [ -x "$LCTL" ] || LCTL=launchctl
+    "$LCTL" bootout user/501/com.tanyou.odebug-rescue 2>/dev/null || true
+    "$LCTL" bootout system/com.tanyou.odebug-rescue 2>/dev/null || true
+    "$LCTL" bootout user/501/com.tanyou.odebug-rescue-repair 2>/dev/null || true
+    "$LCTL" bootout system/com.tanyou.odebug-rescue-repair 2>/dev/null || true
+    rm -f /var/mobile/Library/Logs/odebug-rescue
 
     SAFE_MARK=/var/jb/basebin/.safe_mode
     SAFE_FLAG=/var/jb/var/mobile/.eksafemode

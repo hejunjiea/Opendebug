@@ -35,30 +35,169 @@ ln -s "$TARGET" "$PLIST"
 # SpringBoard 侧创建/删除该文件即可进出安全模式，无需 root 组件。
 SAFE_MARK=/var/jb/basebin/.safe_mode
 SAFE_FLAG=/var/mobile/.eksafemode
-mkdir -p /var/jb/basebin 2>/dev/null
-# 旧软链重建；普通文件（frida SOP 用 root 写的遗留标记）清掉，否则装完仍处安全模式
-if [ -L "$SAFE_MARK" ] || [ -e "$SAFE_MARK" ]; then
-    rm -f "$SAFE_MARK"
+# 不覆盖普通文件、有效软链或悬空软链，避免安装期间改变安全模式。
+if [ -x /var/jb/usr/libexec/odebug-ensure-safe-marker ]; then
+    /var/jb/usr/libexec/odebug-ensure-safe-marker "$SAFE_MARK" "$SAFE_FLAG" || echo "odebugd: safe marker setup failed" >&2
+else
+    echo "odebugd: safe marker helper missing; leaving existing state unchanged" >&2
 fi
-ln -s "$SAFE_FLAG" "$SAFE_MARK"
-chown -h root:wheel "$SAFE_MARK" 2>/dev/null
 
 # 常驻调试服务 odebugd（LaunchDaemon，root）：安全模式下插件内 4321 控制台会消失，
 # 它是插件外的独立进程，所以安全模式下照旧可用（查/删标记、重启 SpringBoard、root 调试）。
 #
-# 关键：LaunchDaemon 默认被沙盒限制（实测 sysctl 列进程失败、读不到 jbroot），
-# 所以先用**设备自己的** ldid 按 odebugd.ent 重签（theos 构建时的签名在真机上不保证被认），
-# 再交给 launchd 加载。重签前必须先 unload，避免对正在运行的映像动刀。
+# Relaxin launchdhook 只扫描 <jbroot>/basebin/LaunchDaemons；随后
+# com.aapl.relaxin.startup 的 jbctl 会 bootstrap system /Library/LaunchDaemons。
+# 两个不同 Label 分别负责最早启动和 BaseBin 更新后的耐久修复，均只诊断并在
+# odebugd 根本未注册时 bootstrap，不注入 SpringBoard，也不重启设备/用户空间。
+RESCUE_PLIST=/var/jb/basebin/LaunchDaemons/com.tanyou.odebug-rescue.plist
+RESCUE_REPAIR_PLIST=/var/jb/Library/LaunchDaemons/com.tanyou.odebug-rescue-repair.plist
+RESCUE_TEMPLATE=/var/jb/usr/share/odebugd/com.tanyou.odebug-rescue.plist
+RESCUE_HELPER=/var/mobile/Library/Logs/odebug-rescue
+RESCUE_LOG_DIR=/var/mobile/Library/Logs
+RESCUE_HELPER_SOURCE=/var/jb/usr/libexec/odebug_rescue_launcher
+ACTIVE_JBROOT=$(CDPATH= cd -P /var/jb 2>/dev/null && pwd -P)
+case "$ACTIVE_JBROOT" in
+    */.jbroot-*) ;;
+    *)
+        ACTIVE_JBROOT=
+        for candidate in /private/var/containers/Bundle/Application/.jbroot-* \
+                         /var/containers/Bundle/Application/.jbroot-*; do
+            if [ -x "$candidate/usr/bin/odebugd" ]; then
+                ACTIVE_JBROOT=$candidate
+                break
+            fi
+        done
+        ;;
+esac
+if [ -n "$ACTIVE_JBROOT" ]; then
+    # ProgramArguments 不能依赖 /var/jb：roothide 的随机 jbroot、launchdhook 沙盒和普通
+    # root daemon 都可能看不到这个兼容路径。把同一个 helper 固定到真实 /var/mobile 路径。
+    for rescue_file in \
+        "$ACTIVE_JBROOT/basebin/LaunchDaemons/com.tanyou.odebug-rescue.plist" \
+        "$ACTIVE_JBROOT/Library/LaunchDaemons/com.tanyou.odebug-rescue-repair.plist" \
+        "$ACTIVE_JBROOT/usr/share/odebugd/com.tanyou.odebug-rescue.plist"; do
+        case "$rescue_file" in
+            "$ACTIVE_JBROOT/basebin/LaunchDaemons/"*) RESCUE_PLIST=$rescue_file ;;
+            "$ACTIVE_JBROOT/Library/LaunchDaemons/"*) RESCUE_REPAIR_PLIST=$rescue_file ;;
+            "$ACTIVE_JBROOT/usr/share/odebugd/"*) RESCUE_TEMPLATE=$rescue_file ;;
+        esac
+    done
+    [ -f "$RESCUE_HELPER_SOURCE" ] || RESCUE_HELPER_SOURCE="$ACTIVE_JBROOT/usr/libexec/odebug_rescue_launcher"
+    EXPANDED_RESCUE_PLIST=0
+    for rescue_file in "$RESCUE_PLIST" "$RESCUE_REPAIR_PLIST" "$RESCUE_TEMPLATE"; do
+        [ -f "$rescue_file" ] || continue
+        if grep -q '@JBROOT@' "$rescue_file"; then
+            sed "s|@JBROOT@|$ACTIVE_JBROOT|g" "$rescue_file" > "$rescue_file.new" && \
+                mv -f "$rescue_file.new" "$rescue_file" && \
+                chown 0:0 "$rescue_file" && chmod 644 "$rescue_file" && \
+                EXPANDED_RESCUE_PLIST=1
+        fi
+    done
+    if [ "$EXPANDED_RESCUE_PLIST" -eq 1 ]; then
+        echo "odebug-rescue: compatibility placeholders expanded for jbroot $ACTIVE_JBROOT" >&2
+    else
+        echo "odebug-rescue: using stable /var/jb paths for jbroot $ACTIVE_JBROOT" >&2
+    fi
+else
+    echo "odebug-rescue: active jbroot not found; stable /var/jb plists were left unchanged" >&2
+fi
+
+# LaunchDaemon 默认被沙盒限制（实测 sysctl 列进程失败、读不到 jbroot）。
+# 构建产物可能只有 Theos 生成的 ad-hoc 签名；iOS launchd 对真实根中的救援 helper
+# 会返回 78 EX_CONFIG。必须在 odebugd 启动并镜像 helper 之前，用设备自带 ldid 按
+# 对应 entitlement 重签 odebugd 与原生救援 launcher；手工 spawn 正常不代表 launchd 接受。
 SVC=/var/jb/Library/LaunchDaemons/com.tanyou.odebugd.plist
 ENT=/var/jb/usr/share/odebugd/odebugd.ent
 BIN=/var/jb/usr/bin/odebugd
+RESCUE_ENT=/var/jb/usr/share/odebugd/odebug-rescue.ent
+LDID=/var/jb/usr/bin/ldid
+if [ -n "$ACTIVE_JBROOT" ]; then
+    [ -f "$SVC" ] || SVC="$ACTIVE_JBROOT/Library/LaunchDaemons/com.tanyou.odebugd.plist"
+    [ -f "$ENT" ] || ENT="$ACTIVE_JBROOT/usr/share/odebugd/odebugd.ent"
+    [ -f "$BIN" ] || BIN="$ACTIVE_JBROOT/usr/bin/odebugd"
+    [ -f "$RESCUE_ENT" ] || RESCUE_ENT="$ACTIVE_JBROOT/usr/share/odebugd/odebug-rescue.ent"
+    [ -x "$LDID" ] || LDID="$ACTIVE_JBROOT/usr/bin/ldid"
+fi
+
+sign_for_launchd() {
+    sign_bin=$1
+    sign_ent=$2
+    sign_name=$3
+    if [ ! -x "$LDID" ]; then
+        echo "odebugd: ldid is missing; cannot sign $sign_name" >&2
+        return 1
+    fi
+    if [ ! -f "$sign_bin" ] || [ ! -f "$sign_ent" ]; then
+        echo "odebugd: cannot sign $sign_name; binary or entitlement is missing ($sign_bin, $sign_ent)" >&2
+        return 1
+    fi
+    if "$LDID" -S"$sign_ent" "$sign_bin"; then
+        echo "odebugd: signed $sign_name with $sign_ent" >&2
+        return 0
+    fi
+    echo "odebugd: failed to sign $sign_name with $sign_ent" >&2
+    return 1
+}
+
+sign_for_launchd "$RESCUE_HELPER_SOURCE" "$RESCUE_ENT" "rescue launcher" || true
+
 if [ -f "$SVC" ]; then
     launchctl unload "$SVC" 2>/dev/null
 fi
-if [ -x /var/jb/usr/bin/ldid ] && [ -f "$ENT" ] && [ -f "$BIN" ]; then
-    /var/jb/usr/bin/ldid -S"$ENT" "$BIN" 2>&1 | head -3
-fi
+sign_for_launchd "$BIN" "$ENT" "odebugd" || true
 if [ -f "$SVC" ]; then
-    launchctl load -w "$SVC" 2>/dev/null
+    # iOS 17 / roothide：launchctl load 是旧 API，会静默失败（返回 0 但服务不注册），
+    # 必须改用 bootstrap system。roothide 的 launchctl 在 /var/jb/bin，优先用它。
+    LCTL=/var/jb/bin/launchctl
+    [ -x "$LCTL" ] || LCTL=launchctl
+    # 使用服务标识停止旧daemon，避免RootHide对plist路径重复映射。
+    "$LCTL" bootout system/com.tanyou.odebugd 2>&1 || echo "odebugd: bootout skipped or failed" >&2
+    if ! "$LCTL" bootstrap system "$SVC" 2>&1; then
+        echo "odebugd: bootstrap failed; attempting legacy load" >&2
+        "$LCTL" load -w "$SVC" 2>&1 || echo "odebugd: legacy load failed" >&2
+    fi
+    "$LCTL" print system/com.tanyou.odebugd 2>&1 || echo "odebugd: launchd registration could not be verified" >&2
+fi
+
+mkdir -p "$RESCUE_LOG_DIR" || true
+if [ -f "$RESCUE_HELPER_SOURCE" ]; then
+    cp -f "$RESCUE_HELPER_SOURCE" "$RESCUE_HELPER" && \
+        chown 0:0 "$RESCUE_HELPER" && chmod 0755 "$RESCUE_HELPER" && \
+        sign_for_launchd "$RESCUE_HELPER" "$RESCUE_ENT" "staged rescue launcher" && \
+        echo "odebug-rescue: helper staged at $RESCUE_HELPER; odebugd will mirror it into the real root view" >&2 || \
+        echo "odebug-rescue: failed to stage helper at $RESCUE_HELPER" >&2
+else
+    echo "odebug-rescue: packaged helper source is missing: $RESCUE_HELPER_SOURCE" >&2
+fi
+if [ -f "$RESCUE_PLIST" ]; then
+    echo "odebug-rescue: installed early LaunchDaemon (active on next launchd start)" >&2
+fi
+
+register_rescue_job() {
+    rescue_label=$1
+    rescue_plist=$2
+    for rescue_domain in system user/501; do
+        if "$LCTL" print "$rescue_domain/$rescue_label" >/dev/null 2>&1; then
+            # 升级时 launchd 仍缓存旧 plist。只移除旧注册，下面重新 bootstrap 新定义；
+            # 不 kickstart，job 的 RunAtLoad 会自行执行一次安全检查后退出。
+            "$LCTL" bootout "$rescue_domain/$rescue_label" >/dev/null 2>&1 || true
+            echo "odebug-rescue: reloading $rescue_label from $rescue_domain" >&2
+        fi
+    done
+    if "$LCTL" bootstrap system "$rescue_plist" >/dev/null 2>&1 && \
+       "$LCTL" print "system/$rescue_label" >/dev/null 2>&1; then
+        echo "odebug-rescue: registered $rescue_label in system" >&2
+        return 0
+    fi
+    echo "odebug-rescue: could not register $rescue_label; it will be loaded by Relaxin startup after next userspace boot" >&2
+    return 1
+}
+
+LCTL=/var/jb/bin/launchctl
+[ -x "$LCTL" ] || LCTL=launchctl
+[ -f "$RESCUE_PLIST" ] && register_rescue_job com.tanyou.odebug-rescue "$RESCUE_PLIST" || true
+[ -f "$RESCUE_REPAIR_PLIST" ] && register_rescue_job com.tanyou.odebug-rescue-repair "$RESCUE_REPAIR_PLIST" || true
+if [ -x "$RESCUE_HELPER" ]; then
+    "$RESCUE_HELPER" --diagnose 2>&1 || echo "odebug-rescue: diagnostic helper failed" >&2
 fi
 exit 0

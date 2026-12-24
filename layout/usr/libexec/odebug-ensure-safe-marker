@@ -1,0 +1,12 @@
+#!/bin/sh
+# Preserve existing flags and symlinks, including dangling links.
+set -eu
+marker=$1
+target=$2
+if [ -L "$marker" ] || [ -e "$marker" ]; then
+    echo "odebugd: preserving existing safe-mode marker: $marker"
+    exit 0
+fi
+mkdir -p "$(dirname "$marker")"
+ln -s "$target" "$marker"
+chown -h root:wheel "$marker" 2>/dev/null || true

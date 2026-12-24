@@ -1,0 +1,44 @@
+{
+ "schema": "odbg-tool-change-v1",
+ "date": "2026-12-11",
+ "tool": {
+  "package": "com.tanyou.odebug",
+  "version": "1.0.199-3",
+  "debSha256": "cc899c94dfe80092840d7431b5004dbdda20030e81399bf85d0650c19eead185"
+ },
+ "changes": {
+  "TANReconIndex.h/.m": "新增 !idx：载入复刻索引、按类/selector 查询、声明 vs 运行时签名比对、基线对照",
+  "tools/odbg_recon_index.py": "从 class-dump 头文件 + selector-map.md + 复刻源码生成 odbg-recon-index-v1",
+  "TANHookConsole": "导出 TANHookNormalizedSignature / TANHookSupportsSignature / TANHookLogTailText；!hook 成功后追加 !idx 提示",
+  "TANDebugConsole": "路由 !idx 并补帮助",
+  "tests": "新增 test_odbg_recon_index.py（解析/合并/源码引用/接线）"
+ },
+ "index": {
+  "path": "odbg-recon-index.json",
+  "sha256": "83e8b94121fb9cb1201246c2097073ac4a5f0ba871b636e9da2bea8df555baee",
+  "classes": 77,
+  "methods": 1045,
+  "encodingMapped": 1023,
+  "reconMapped": 93,
+  "sourceReferenced": 813
+ },
+ "baseline": {
+  "path": "odbg-baseline-trollopenjb.json",
+  "sha256": "526353c6080e3ff7d4fe16108ad42f3ff3a2dbd6de56056eb433b0de285f996b",
+  "entries": 4,
+  "source": "原版 2.0.1 竖屏建窗（SB36565 采集）"
+ },
+ "deviceCheck": {
+  "springBoard": 37403,
+  "runtime": "original",
+  "marker": "ABSENT",
+  "hooks": "(无活跃 hook)",
+  "idxLoad": "classes=77 methods=1045",
+  "signatureCheck": "TOJBClass012 TOJBMETHOD031: 运行时与声明均 {CGSize=dd}@:d ⇒ MATCH，模板支持",
+  "baselineCheck": "PASS=4 DIFF=0 MISSING=0（031/251/028/054）",
+  "hookHint": "!hook 成功后自动打印该 selector 的声明/复刻引用"
+ },
+ "whyNoRuntimeSwitch": "原版基线已固化在 baseline JSON；副本值只需在同一会话 trace 后 !idx base check 对照，无需来回切原版/副本",
+ "tests": "OpenDebug 全量 211/211 通过；TrollOpenJB make verify 通过",
+ "transcript": "transcript.txt"
+}

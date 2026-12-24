@@ -1,0 +1,9 @@
+ODebug 常驻调试服务 odebugd 1.0.181（进程ID 43131，超级用户，端口 4322）— 安全模式下也可用
+输入 help 看命令菜单（可连续输入多条）
+退出码=0
+Desired=Unknown/Install/Remove/Purge/Hold
+| Status=Not/Inst/Conf-files/Unpacked/halF-conf/Half-inst/trig-aWait/Trig-pend
+|/ Err?=(none)/Reinst-required (Status,Err: uppercase=bad)
+||/ Name              Version         Architecture    Description
++++-=================-===============-===============-========================================================================================================================================================================================================================================================================================================================================================================================
+ii  com.tanyou.odebug 1.0.181-8+debug iphoneos-arm64e Open 插件的 TCP 调试控制台（独立插件）：端口4321调试 + 注入目标 App 视图树 dump；常驻服务 odebugd 端口4322；BaseBin 早期 rescue + Library 耐久修复 job 校验注册、PID 与 4322，仅恢复卡死的 odebugd；!layout clean 可逆备份布局缓存后重启用户空间；不注入、不触碰安全标记、不重启 SpringBoard/设备

@@ -1,0 +1,9 @@
+{
+  "name": "F03-gesture-hit-test",
+  "inputs": {},
+  "steps": [
+    "!re trace add TOJBClass041 gestureRecognizer:shouldReceiveTouch: --ttl 20",
+    "!re trace add TOJBClass041 gestureRecognizerShouldBegin: --ttl 20",
+    "!re trace add TOJBClass041 TOJBMETHOD182: --ttl 20"
+  ]
+}

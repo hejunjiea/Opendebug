@@ -1,0 +1,55 @@
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"next_step\" : \"Call wake_and_home first, then verify with screenshot\\/get_ui_elements\\/get_frontmost_app before retrying the blocked tool.\",\n  \"blocked\" : true,\n  \"tool\" : \"run_command\",\n  \"reason\" : \"device_locked_or_screen_off\",\n  \"device_state\" : {\n    \"locked\" : true,\n    \"lock_screen_visible\" : true,\n    \"screen_on_known\" : true,\n    \"screen_on\" : true,\n    \"raw_lock_state\" : 3,\n    \"protected_data_available\" : true,\n    \"locked_known\" : true,\n    \"automation_hint\" : \"If locked or the screen is off, do not assume one Home press reaches the Home screen. Use wake_and_home, or press Power then Home, or press Home twice, then verify with screenshot\\/get_ui_elements.\"\n  },\n  \"allowed_tools\" : [\n    \"press_power\",\n    \"press_home\",\n    \"wake_and_home\",\n    \"get_screen_info\",\n    \"screenshot\",\n    \"get_frontmost_app\",\n    \"get_ui_elements\",\n    \"get_element_at_point\",\n    \"ocr_screen\",\n    \"describe_screen\",\n    \"wait_for_element\",\n    \"wait_for_disappear\",\n    \"list_apps\",\n    \"list_running_apps\",\n    \"get_device_info\",\n    \"get_clipboard\",\n    \"get_brightness\",\n    \"get_volume\",\n    \"get_app_info\",\n    \"list_dir\",\n    \"read_file\",\n    \"get_syslog\",\n    \"get_crash_logs\",\n    \"read_crash_log\"\n  ]\n}"
+      }
+    ],
+    "structuredContent": {
+      "next_step": "Call wake_and_home first, then verify with screenshot/get_ui_elements/get_frontmost_app before retrying the blocked tool.",
+      "blocked": true,
+      "tool": "run_command",
+      "reason": "device_locked_or_screen_off",
+      "device_state": {
+        "locked": true,
+        "lock_screen_visible": true,
+        "screen_on_known": true,
+        "screen_on": true,
+        "raw_lock_state": 3,
+        "protected_data_available": true,
+        "locked_known": true,
+        "automation_hint": "If locked or the screen is off, do not assume one Home press reaches the Home screen. Use wake_and_home, or press Power then Home, or press Home twice, then verify with screenshot/get_ui_elements."
+      },
+      "allowed_tools": [
+        "press_power",
+        "press_home",
+        "wake_and_home",
+        "get_screen_info",
+        "screenshot",
+        "get_frontmost_app",
+        "get_ui_elements",
+        "get_element_at_point",
+        "ocr_screen",
+        "describe_screen",
+        "wait_for_element",
+        "wait_for_disappear",
+        "list_apps",
+        "list_running_apps",
+        "get_device_info",
+        "get_clipboard",
+        "get_brightness",
+        "get_volume",
+        "get_app_info",
+        "list_dir",
+        "read_file",
+        "get_syslog",
+        "get_crash_logs",
+        "read_crash_log"
+      ]
+    },
+    "isError": true
+  }
+}

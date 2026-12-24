@@ -2,6 +2,7 @@
 
 > 原项目名 **OpenDebug**，因 roothide loader 对旧名字有过加载异常，改名 **ODebug**（包 ID `com.tanyou.odebug`）。
 > 完全独立于主插件 Open，不依赖主插件任何代码。
+> 当前文档对应 **1.0.203**（2026-12-25）；手机操作命令与主机客户端见下文“快速上手”和“使用说明 → 5”。
 
 ## 安装
 
@@ -23,6 +24,48 @@
 - **只查最上层控制器**：`!vc top` / `!vcapp top` 只输出当前页面最上层控制器的**类名 + 内存地址**，
   拿到地址后可配合 `!mem read` 读内存、`!class` 看方法。
 - **完全独立**：自带设置包（调试令牌 + AltList 应用选择列表），独立偏好域 `com.tanyou.opendebug.settings`。
+- **手机操作**：`!open` 打开 App 或提交 URL、`!screen` 查询屏幕状态与坐标空间、`!shot` 截图、
+  `!tap` / `!swipe` / `!long` / `!drag` 注入触摸。
+- **文件取回**：4322 的 `!get <路径> [最大字节]` 以 base64 返回普通文件（默认 1 MiB、上限 4 MiB），
+  可与 `!shot` 配合取回设备截图。
+- **主机侧操作客户端**：`tools/odebug_mobile.py` 把 4321/4322 的 AUTH、打开 App、截图取回解码、
+  HID 手势、`!hid status` 和前后截图 SHA-256 对比封装成一条命令，减少手工两步操作。
+
+## 快速上手（先看这里）
+
+### 1) 连接
+
+- **4321**：SpringBoard 进程内的控制台，只监听设备回环 `127.0.0.1:4321`。电脑端先 `./odebug-iproxy.sh`（或 `iproxy 4321 4321`），再 `nc 127.0.0.1 4321`；也可以直接在设备 SSH 里连。
+- **4322**：`odebugd` 常驻服务（root）。开启设置页“WLAN 直连”后可直接连 `<手机IP>:4322`；也可走 SSH 隧道或设备本机连接。`!get`、`!run`、`!dpkg` 等设备侧命令在这里执行。
+- 在 **设置 → ODebug** 复制调试令牌；命令统一格式为 `AUTH <令牌> <命令>`。不确定命令时先发 `AUTH <令牌> help`（4322 发 `help`，不加感叹号）。
+- 安装新版 tweak 后要重载 SpringBoard，新代码才会进入 4321：先 `AUTH <令牌> !safe status` 确认当前**不是安全模式**，再执行 `AUTH <令牌> !safe respring`。安全模式下如何退出见后文“安全模式”章节。
+
+### 2) 常用操作流程
+
+1. **打开 App / 页面**（4321）：`AUTH <令牌> !open com.apple.Preferences [等待毫秒]` 或 `!open prefs:root=WIFI`。bundleId 会等待并返回 `OK`（已确认前台）/`ACCEPTED`（系统接受但未确认）/`PENDING`/`FAIL`；URL 只确认系统接受请求，页面落地用 `!shot` 核对。
+2. **看屏幕状态并截图**（4321）：先 `!screen`，确认 `interactionAllowed=YES` 并读取 `fixed=(...)` 坐标空间；再 `!shot /tmp/ODebugShot.jpg`。触摸坐标使用 `fixed`，不是截图图片的像素尺寸。
+3. **取回截图**（4322）：`AUTH <令牌> !get /tmp/ODebugShot.jpg`。把响应中 `-----BEGIN BASE64-----` 与 `-----END BASE64-----` 之间的内容存为 `/tmp/shot.b64` 后解码：
+   ```bash
+   base64 -D < /tmp/shot.b64 > /tmp/ODebugShot.jpg   # macOS；GNU base64 用 -d
+   ```
+   默认上限 1 MiB，可用 `!get <路径> <字节数>` 调高，最大 4 MiB。
+4. **触摸操作**（4321）：先 `!hid status` 看 SenderID 来源（dynamic/fallback），再执行 `!tap x y`、`!swipe ...`、`!long ...`、`!drag ...`。`OK: HID 事件已提交` 不是成功终点，必须重新 `!shot` 做前后对比确认页面确实变化。
+5. **收尾**：当前 4321 把截图写到根文件系统的 `/tmp`，4322 的 `!run` 子进程在 roothide 下会把自己的 `/tmp` 解析到 jbroot，所以 `rm /tmp/ODebugShot.jpg` **不会**删除该截图（实测 `!ls /tmp` 仍可见）。ODebug 目前没有内建删除命令；该文件位于易失目录，下次设备重启会自动清除。上传到 Media 的 jbroot 文件可用 `!run <jbroot>/usr/bin/rm -f <jbroot绝对路径>` 清理；不要用这个方法清理根文件系统 `/tmp`。
+
+> 触摸 SenderID 从 1.0.202-3 起改为动态读取当前内置触摸屏服务；1.0.203 起可用 `!hid status` 确认是否回退到固定值。完整参数、返回值和边界见“使用说明 → 5”。
+
+**主机客户端一键调用**（在 macOS 上；token 可通过环境变量提供，也可用全局 `--token`，建议只在交互会话里用）：
+
+```bash
+export ODEBUG_HOST=172.20.10.1 ODEBUG_TOKEN=<令牌>
+python3 tools/odebug_mobile.py smoke
+python3 tools/odebug_mobile.py open com.apple.Preferences
+python3 tools/odebug_mobile.py shot --out before.jpg
+python3 tools/odebug_mobile.py tap 180 277 --verify
+python3 tools/odebug_mobile.py get /tmp/ODebugShot.jpg --out shot.jpg
+```
+
+`--host` 默认读取 `ODEBUG_HOST`（再退回 `127.0.0.1`）；端口默认 4321/4322，可分别用 `--console-port`、`--daemon-port` 覆盖。详细子命令见“使用说明 → 5.6”。
 
 ---
 
@@ -30,24 +73,39 @@
 
 ```
 OpenDebug/
-├── Makefile                     # Theos 构建：tweak ODebug + Settings 子项目
-├── control                      # 包信息（Package: com.tanyou.odebug）
-├── ODebug.plist                 # 安装后会被 postinst 替换成软链 → 指向偏好域 plist（见下）
-├── Tweak.xm                     # 主入口 %ctor：SpringBoard 起控制台 / 注入目标 App 注册 dump 监听
-├── TANDebugConsole.m/.h         # TCP 调试控制台（交互式会话、命令解析、认证、socket 服务）
-├── TANDebugVCDump.m/.h          # view→controller dump 工具（nextResponder 链遍历 + 顶层控制器 + Darwin 监听）
-├── TANHookConsole.m/.h          # App 内键盘钩子入口（被注入的 App 里接管控制台/自动恢复）
-├── TANSafeMode.m/.h             # 安全模式开关（标记文件写入/软链判定/退出）
-├── odebugd.m                    # ★ 常驻调试服务（LaunchDaemon、root、端口 4322、看门狗自动兜底注入）
-├── odebug.sh                    # 傻瓜式交互脚本（自动读令牌 + 数字快捷键 + token 缓存）
-├── odebug-iproxy.sh             # 把设备 4321 端口转发到电脑（iproxy 封一层）
-├── iphone_xr.sh                 # 一键「编译 → 推送 → 设备安装」脚本（UDID 走环境变量，仓库不含设备 ID）
+├── Makefile / control           # Theos 构建入口与包信息
+├── ODebug.plist                 # 安装后会被 postinst 替换成软链 → 偏好域 plist
+├── build_all.sh                 # 构建/打包脚本；默认不安装、不 respring
+├── odebug.sh / odebug-iproxy.sh / iphone_xr.sh  # 交互、转发与一键安装脚本
+├── README.md                    # 主使用说明
+├── src/                         # 核心原生源码（tweak + daemon + 主机端 launcher）
+│   ├── Tweak.xm                 # 主入口 %ctor：SpringBoard 起控制台 / 注入目标 App 注册 dump 监听
+│   ├── TANDebugConsole.m/.h     # TCP 调试控制台（会话、命令解析、认证、socket 服务）
+│   ├── TANDebugVCDump.m/.h      # view→controller dump 工具（nextResponder 链 + 顶层控制器）
+│   ├── TANHookConsole.m/.h      # App 内键盘钩子/自动恢复入口
+│   ├── TANReverseEvidence.*     # 动态证据、hook 与内存补丁命名空间
+│   ├── TANFunctionTrace.*       # 函数追踪与低频 trace 探针
+│   ├── TANReconIndex.*          # 复刻索引与基线对照
+│   ├── TANWindowStateEvidence.* / TANSettingsImageEvidence.*  # 窗口状态、设置图像证据
+│   ├── ODHIDManager.* / ODScreenManager.* / ODIOHIDPrivate.h  # HID 注入与屏幕状态
+│   ├── ODLayoutRescue.* / ODRescueTransactions.*              # 布局救援与复刻安装事务
+│   ├── TANSafeMode.*            # 安全模式开关（标记文件/软链）
+│   ├── odebugd.m                # ★ 常驻调试服务（LaunchDaemon、root、4322、自动兜底注入）
+│   └── odebug_rescue_launcher.c # 原生救援 launcher
+├── tests/                       # Python/unittest 与 shell/ObjC 主机测试（见 tests/README.md）
+├── tools/                       # 主机客户端、IDA/复刻/取证/打包工具（见 tools/README.md）
+├── docs/                        # 分类文档（见 docs/README.md）
+│   ├── guides/                  # IDA、trace、三库校验等指南
+│   ├── reviews/                 # 技术评审与问题复盘
+│   ├── evidence/                # 历史离线原始记录
+│   ├── logs/                    # 历史日志与故障排查输出
+│   └── history/                 # 较早操作记录
+├── evidence/                    # 小型离线证据包（见 evidence/README.md）
 ├── layout/
 │   ├── DEBIAN/postinst          # 安装后脚本：把 ODebug.plist 变成软链 + 重签并加载 odebugd（关键机制，见下）
 │   ├── DEBIAN/postrm            # 卸载脚本：仅在 remove/purge 时清标记（升级不碰安全模式）
 │   ├── Library/LaunchDaemons/com.tanyou.odebugd.plist   # odebugd 的 LaunchDaemon（RunAtLoad/KeepAlive）
 │   └── usr/share/odebugd/odebugd.ent                    # odebugd 的最小 entitlements（沙盒外 + task_for_pid）
-├── tools/safemode_frida.py      # 安全模式取证脚本（frida 读每个进程的注入状态）
 └── Settings/                    # 自带设置包（OpenDebugSettings.bundle）
     ├── Makefile
     ├── Resources/               # Info.plist / OpenDebugSettings.plist / Root.plist（设置 UI）
@@ -60,9 +118,9 @@ OpenDebug/
 
 | 文件 | 作用 |
 |------|------|
-| `Tweak.xm` | 进程门控：SpringBoard → 由 TANDebugConsole 的 constructor 启动控制台；非 SpringBoard 进程 → 注册 dump 监听 |
-| `TANDebugConsole.m` | TCP 服务 + `AUTH <token> <命令>` 认证 + 命令解析 |
-| `TANDebugVCDump.m` | `TANVCDumpKeyWindowToString` 遍历 keyWindow 视图树；`TANVCDumpRegisterDarwinListener` 注册 Darwin 通知监听 |
+| `src/Tweak.xm` | 进程门控：SpringBoard → 由 TANDebugConsole 的 constructor 启动控制台；非 SpringBoard 进程 → 注册 dump 监听 |
+| `src/TANDebugConsole.m` | TCP 服务 + `AUTH <token> <命令>` 认证 + 命令解析 |
+| `src/TANDebugVCDump.m` | `TANVCDumpKeyWindowToString` 遍历 keyWindow 视图树；`TANVCDumpRegisterDarwinListener` 注册 Darwin 通知监听 |
 | `layout/DEBIAN/postinst` | **核心机制**：把 `ODebug.plist` 变成软链 → `/var/mobile/Library/Preferences/com.tanyou.opendebug.settings.plist` |
 | `Settings/TANOpenDebugAltListController.m` | 保存时用 CFPreferences 写 `Filter` + `debugInjectedApps` 到偏好域（cfprefsd 写真实文件） |
 
@@ -178,7 +236,16 @@ AUTH <令牌> <命令>
 | `!icons hide <bundleId>` / `!icons show` | 隐藏 / 恢复桌面图标 |
 | `[Target method]` | 调用方法（Target 支持 **类名 / `sharedManager` / `contextHost` 别名 / `0x`实例地址**，如 `[0x1068a2400 dataContainerURL]`；地址带可读性校验，悬垂指针拒绝执行） |
 | `!eval [Target method]` | 链式 / 强制调用（如 `!eval [[TOJBClass001 m] m2]`）；对不存在的 selector 返回 `(无此方法)`，不崩进安全模式 |
-| `!grep <关键词>` | 过滤**上一条命令**的输出（重放+只显示匹配行，对任何命令有效，如先 `!ivars 0x...` 再 `!grep shortcut`） |
+| `!grep <关键词>` | 只过滤**上一条命令已缓存的输出**，不会重新执行 `!shot`、HID、hook、trace 或任意 UI 查询 |
+| `!ps [过滤]` | 只读列出当前进程（PID / 用户 ID / 进程名）；按名称片段过滤，最多 400 条；用于核对 Preferences 等进程是否已启动 |
+| `!open <bundleId\|URL> [waitMs]` | 由 SpringBoard 打开 App 或提交 URL；后台线程调用，等待窗默认 3000ms（0..10000）；bundleId 会复核真实前台，返回 `OK`（已确认）/`ACCEPTED`（已接受未确认前台）/`PENDING`/`FAIL`；URL 只能确认系统接受请求 |
+| `!hid status` | 只读自检：当前触摸屏 SenderID、`source=dynamic/fallback`、屏幕状态门、最近一次 HID 提交的 SenderID/时间/次数，以及 `lastRequest`；不注入 |
+| `!screen` | 查看 `fixed` / `interface` 坐标空间、方向、锁屏/亮屏状态与 `interactionAllowed`；HID 坐标以 `fixed` 为准 |
+| `!shot [绝对路径]` | 把当前屏幕保存为 JPEG（仅接受一个绝对路径）；默认 `/tmp/ODebugShot.jpg`，用 4322 `!get` 取回 |
+| `!tap x y` | 单指点击 `fixed` 坐标；`OK: HID 事件已提交` 后用 `!shot` 复核页面是否变化，或使用主机客户端 `tap x y --verify` |
+| `!swipe x1 y1 x2 y2 [ms] [steps]` | 单指滑动；默认 300ms / 20 步，ms 范围 1..30000，steps 范围 1..500 |
+| `!long x y [ms]` | 单指长按；默认 500ms，范围 1..30000 |
+| `!drag x1 y1 x2 y2 [holdMs] [moveMs] [steps]` | 按住后拖拽；默认按住 500ms / 移动 300ms / 20 步；hold、move 范围 0..30000，steps 范围 2..500 |
 | `!safe on` | **进入安全模式（禁用全部插件）**：写标记 `<jbroot>/var/mobile/.eksafemode` + respring（只清 SpringBoard） |
 | `!safe on all` | 写标记 + `jbctl reboot_userspace`：**所有进程**都不再注入 tweak（约 30-60 秒，会杀光 App） |
 | `!safe off` | 先删掉安全模式标记，再强制结束 SpringBoard（退出安全模式） |
@@ -186,6 +253,10 @@ AUTH <令牌> <命令>
 | `!safe respring` | 只重启 SpringBoard |
 | `!safe status` | 查安全模式状态（标记 / 软链 / 退出办法） |
 | `!ureboot confirm` | 重启用户空间；不修改安全模式标记，也不重启整机 |
+| `help` / `?` | 显示完整命令菜单 |
+
+`!hook list`、`!re trace list/log` 等直接写 socket 的专用输出不进入
+`!grep` 缓存；缓存按客户端连接隔离，并在连接关闭时清除。
 
 4322 守护进程菜单中，`o` 会进入安全模式并重启用户空间；`m` 会打开安全模式向导：
 
@@ -199,7 +270,6 @@ s  查看状态
 ```
 
 4322 主菜单按 `b` 也可以直接重启 SpringBoard，执行前会再次确认；该操作不会修改安全模式标记，也不会重启整机或用户空间。
-| `help` / `?` | 显示完整命令菜单 |
 
 > **`!vc top` 实战**：拿到地址后可继续 `!class <控制器类名>` 看它的属性/方法，
 > 或 `!mem read <地址> 64` 读控制器对象内存。切到 App 任意页面再发 `!vcapp top` 即可看该页面顶层控制器。
@@ -211,7 +281,214 @@ s  查看状态
 > - 控制台直接响应（`!vc top`、`!class` 等）→ **彩色**（类名青、地址黄、标题蓝、错误红、成功绿）
 > - 跨进程 syslog 抓取（`!front`、`!vcapp`）→ 无色（syslog 渲染不了 ANSI）
 
-### 5. 查看任意 App 的视图树 / 最上层控制器（跨进程）
+### 4.1 复刻索引 `!idx`：头文件 + selector 映射 + 基线对照
+
+`!idx` 把原版 class-dump 头文件、`selector-map.md`（复刻源码里的 `// 原 selector：` 注释）和复刻源码引用
+编成一份 JSON，放进设备后即可在**一个会话**里回答三件事：
+
+1. 这个 `类 + selector` 在原版声明里是什么签名（例如 `v@:BB`、`{CGSize=dd}@:d`）；
+2. 它是否已经有复刻实现/被复刻源码引用（避免重复复刻），以及原版 RVA；
+3. 运行时签名和声明是否一致、`!hook` 模板是否支持（避免无谓试错）。
+
+索引由主机生成后推到设备（上传目录与 SpringBoard 同视图，`!idx load` 会自动找最新一份）：
+
+```sh
+python3 -B tools/odbg_recon_index.py \
+  --headers <原版头文件目录> \
+  --selector-map <项目 docs/reference/selector-map.md> \
+  --sources <项目 Sources 目录> \
+  --out /tmp/odbg-recon-index.json
+```
+
+| 命令 | 作用 |
+|---|---|
+| `!idx load [路径]` | 载入索引（默认找 Preferences 或 ios-mcp 上传目录里最新的 `*odbg-recon-index.json`） |
+| `!idx status` | 索引统计（类/方法/可映射签名/已复刻） |
+| `!idx find <selector>` | 按 selector 命中类、声明签名、RVA、是否已复刻、复刻源码引用 |
+| `!idx class <类名>` | 列该类全部方法及状态 |
+| `!idx check <类名> <selector>` | 运行时签名 vs 头文件声明签名；提示能否 trace |
+| `!idx base load <路径>` / `!idx base check` | 用已存的原版取值基线逐条对照当前 trace 日志 |
+
+**基线对照解决“来回切原版/复刻”**：原版取值只需采一次并固化成 JSON，之后副本在同一个会话里挂 trace，
+`!idx base check` 直接给出 PASS/DIFF/MISSING，不必再切回原版复测。
+
+```json
+{"entries": [
+  {"selector": "TOJBMETHOD031:", "expect": "size=(266.6000,577.8400)", "note": "建窗尺寸"}
+]}
+```
+
+`!hook` 成功后会自动追加一行 `[!idx]` 提示：该 selector 的声明签名、是否已复刻、复刻源码里哪些文件引用过。
+索引缺失时该提示不出现，其余功能不受影响。
+
+### 5. 手机操作：打开 App、截图、触摸与取回文件
+
+本节对应 1.0.203 的 4321 命令 `!open`、`!screen`、`!shot`、`!hid status`、`!tap`、`!swipe`、`!long`、`!drag`，以及 4322 的 `!get` 和主机客户端 `tools/odebug_mobile.py`。所有裸命令都带认证前缀 `AUTH <令牌> <命令>`；主机客户端会自动加 AUTH。安装新版 tweak 后先重载 SpringBoard，再使用本节命令。
+
+#### 5.1 `!open <bundleId|URL> [waitMs]`：打开 App 或提交 URL
+
+| 输入 | 行为 |
+|------|------|
+| `!open com.apple.Preferences` | 按 bundleId 调 `openApplicationWithBundleID:` |
+| `!open prefs:root=WIFI` | 参数含 `:`，按 URL 调 `openSensitiveURL:withOptions:` |
+| `!open com.apple.nonexistent.app` | 系统拒绝时返回 `FAIL: 系统拒绝打开 ...` |
+| `!open prefs:root=Repair%20NFC` | 只提交 URL；是否进入某个设置子页由系统决定，须截图确认 |
+
+- 参数不得含空白；URL 中的空格先做百分号编码（如 `%20`）。
+- 可选 `waitMs` 是调用与前台确认的总等待窗，范围 **0..10000**，默认 **3000**；0 表示不等后台调用、通常立即返回 `PENDING`。
+- 调用仍在后台队列执行，不阻塞 SpringBoard 主线程。
+- bundleId 结果：
+  - `OK: 已确认前台=<bundleId>（系统接受打开请求并完成前台切换）`：已确认前台切换。
+  - `ACCEPTED: 系统已接受打开请求，但 <waitMs>ms 内未确认前台（当前=<bundleId|UNKNOWN>）`：系统接受但等待窗内未确认；用 `!shot` / `!ps` 复核。
+- URL 结果：`OK: 系统已接受 URL <URL>；当前前台=<bundleId|UNKNOWN>（URL 落地页面无法按 bundleId 校验；用 !shot 核对）`。URL 的 `OK` 仍只证明系统接受请求，不保证某个设置子页或网页已显示。
+- `PENDING: 打开请求在 <waitMs>ms 等待窗内未返回...`：后台调用仍在处理；稍后用 `!shot` / `!ps` 查看。
+- `FAIL: ...`：参数解析失败、系统拒绝、selector 不可用或抛出异常。
+
+#### 5.2 `!screen` 与 `!shot`
+
+`!screen` 只读，输出两类坐标空间和当前交互状态：
+
+```text
+fixed=(x,y 宽x高) interface=(x,y 宽x高)
+orientation=<方向> locked=<YES|NO|UNKNOWN> lockedKnown=<YES|NO> screenOn=<YES|NO|UNKNOWN> screenOnKnown=<YES|NO>
+lockScreenVisible=<YES|NO|UNKNOWN> lockScreenVisibleKnown=<YES|NO> conflict=<YES|NO>
+interactionAllowed=<YES|NO> reason=<拒绝原因或 none>
+```
+
+- `!tap` / `!swipe` / `!long` / `!drag` 使用 **`fixed`** 坐标空间，并校验坐标在其范围内；不要把截图文件像素尺寸直接当作坐标。
+- `interactionAllowed=NO` 时 HID 命令返回 `BLOCKED: HID 屏幕状态门拒绝: ...`，此时先解锁屏幕、关闭冲突的锁屏/覆盖状态。
+- `!shot [绝对路径]` 把当前屏幕保存为 JPEG；只接受一个绝对路径，默认 `/tmp/ODebugShot.jpg`。成功返回 `OK: screenshot 已保存 <路径>`。
+- 文件保存在设备上，不在命令响应里；用 4322 `!get` 取回，取回方式见 5.4。
+- 截图不改变屏幕内容。截图后的 OCR 或文本识别由电脑侧工具完成，ODebug 内置命令不包含 OCR。
+
+#### 5.3 `!tap`、`!swipe`、`!long`、`!drag`：触摸注入
+
+| 命令 | 参数与默认值 | 范围 / 说明 |
+|------|--------------|-------------|
+| `!tap x y` | 单个屏幕点 | 必须在 `fixed` 范围内 |
+| `!swipe x1 y1 x2 y2 [ms] [steps]` | 默认 `ms=300`、`steps=20` | `ms` 1..30000；`steps` 1..500；起点和终点都要在范围内 |
+| `!long x y [ms]` | 默认 `ms=500` | `ms` 1..30000；生成终点 `(x+0.5, y+0.5)` 也要在范围内 |
+| `!drag x1 y1 x2 y2 [holdMs] [moveMs] [steps]` | 默认 `holdMs=500`、`moveMs=300`、`steps=20` | `holdMs`、`moveMs` 0..30000；`steps` 2..500；起点和终点都要在范围内 |
+
+- 命令在 HID 串行队列执行；参数不是有限数字、参数个数不符时返回 `FAIL: ...`，越界或屏幕状态不允许时返回 `BLOCKED: ...`。
+- `OK: HID 事件已提交` 只说明事件已交给系统，**不能证明页面已变化**。随后用 `!shot` 做前后对比，或用 `!front` / `!ps` 验证前台变化。
+- 每次手势注入前会重新解析当前内置触摸屏服务的 SenderID；该服务不可用时回退旧固定值。出现“已提交但页面不动”时先用 `!screen`、`!hid status` 检查状态，再重载 SpringBoard 后复测。
+
+注入前可执行只读自检（不构造事件、不调用 dispatch）：
+
+```text
+AUTH <令牌> !hid status
+```
+
+输出包含 `touchscreenService=<ID|UNKNOWN>`、`senderID=<当前使用值>`、`source=dynamic|fallback`、`fixed=(...)`、`interactionAllowed=YES|NO`，以及最近一次提交的 `senderID/source/at/count` 和 `lastRequest=...`。`last=尚未提交过 HID 事件` 表示本进程还未注入过；`submitted` 仍不是系统消费或页面变化的证据。
+
+主机客户端的 HID 子命令默认只发送手势；加 `--verify` 会先截图、执行手势、等待 `--settle`（默认 0.8 秒）再截图，并比较前后 SHA-256：
+
+```bash
+python3 tools/odebug_mobile.py tap 180 277 --verify
+python3 tools/odebug_mobile.py swipe 215 800 215 220 300 20 --verify
+```
+
+`verify: screen changed=YES` 只说明前后截图字节不同，仍可能由时钟、动画等引起；需要语义确认时查看保存的截图或另做 OCR。
+
+示例：
+
+```text
+AUTH <令牌> !screen
+AUTH <令牌> !swipe 215 800 215 220 300 20
+AUTH <令牌> !shot /tmp/ODebugShot.jpg
+```
+
+#### 5.4 `!get <路径> [最大字节]`：从 4322 取回文件
+
+```text
+AUTH <令牌> !get /tmp/ODebugShot.jpg
+```
+
+- 只读；只接受普通文件，目录、指向非普通文件的符号链接和不存在路径会明确报错。
+- 默认最大 **1048576 字节（1 MiB）**；第二个参数可显式提高上限，范围 1..4194304（4 MiB）。文件大小超过上限时拒绝读取。
+- 成功响应格式：
+
+```text
+OK: file=/tmp/ODebugShot.jpg bytes=72612
+-----BEGIN BASE64-----
+<base64，每行 64 字符>
+-----END BASE64-----
+```
+
+- 在电脑端保存两个标记之间的内容为 `/tmp/shot.b64`，再解码：
+
+```bash
+base64 -D < /tmp/shot.b64 > /tmp/ODebugShot.jpg   # macOS；GNU base64 用 -d -i
+file /tmp/ODebugShot.jpg                           # 期望显示 JPEG image data
+```
+
+主机客户端可直接完成截图→取回→base64 解码，或读取任意普通文件；`shot` 默认保存到本地 `ODebugShot.jpg`：
+
+```bash
+python3 tools/odebug_mobile.py shot --out /tmp/ODebugShot.jpg
+python3 tools/odebug_mobile.py get /tmp/ODebugShot.jpg --out copy.jpg
+python3 tools/odebug_mobile.py get /tmp/ODebugShot.jpg --max-bytes 2097152 --out shot.jpg
+```
+
+#### 5.5 完整闭环示例
+
+在 4321 上准备页面、读取坐标、触摸并再次截图：
+
+```text
+AUTH <令牌> !screen
+AUTH <令牌> !open com.apple.Preferences 3000
+AUTH <令牌> !hid status
+AUTH <令牌> !ps Preferences
+AUTH <令牌> !shot /tmp/ODebugShot-before.jpg
+AUTH <令牌> !tap <x> <y>
+AUTH <令牌> !shot /tmp/ODebugShot-after.jpg
+```
+
+在 4322 上取回图片：
+
+```text
+AUTH <令牌> !get /tmp/ODebugShot-after.jpg
+```
+
+当前版本没有删除根文件系统 `/tmp` 截图的内建命令；`!run <jbroot>/usr/bin/rm -f /tmp/...` 只会作用于 jbroot 的 `/tmp`（roothide 下 `/tmp` 会被重定向），无法清理 4321 写出的截图；这些截图会在设备下次重启后自动清除。`<jbroot>` 可用 `AUTH <令牌> !safe status` 输出中的真实 jbroot 路径替换；`!run` 直接按参数启动可执行文件，不经 shell，因此不要使用管道、重定向或 `&&`。
+
+同一流程用主机客户端：
+
+```bash
+python3 tools/odebug_mobile.py smoke
+python3 tools/odebug_mobile.py open com.apple.Preferences
+python3 tools/odebug_mobile.py shot --out before.jpg
+python3 tools/odebug_mobile.py tap <x> <y> --verify
+python3 tools/odebug_mobile.py get /tmp/ODebugShot.jpg --out after.jpg
+```
+
+#### 5.6 主机客户端 `tools/odebug_mobile.py`
+
+只用 Python 3 标准库，负责 AUTH、4321/4322 端口选择、去掉控制台欢迎行、按 `__ODEBUG_END__` 收包、base64 解码和截图落盘。默认连接参数：
+
+- `--host`：默认 `ODEBUG_HOST`，未设置时 `127.0.0.1`；设备 WLAN 直连时可设为手机 IP。
+- `--console-port` / `--daemon-port`：默认 4321 / 4322。
+- `--token`：默认 `ODEBUG_TOKEN`（兼容 `ODEBUG_WIRE_TOKEN`）；不要把令牌写进命令历史或提交到仓库。
+- 全局选项（`--host`、`--token`、`--timeout` 等）要放在子命令之前；子命令自己的选项（如 `shot --out`、`tap --verify`）放在子命令之后。
+
+常用子命令：
+
+| 子命令 | 作用 | 示例 |
+|--------|------|------|
+| `raw-console <命令...>` | 原样发一条 4321 命令 | `raw-console !screen` |
+| `raw-daemon <命令...>` | 原样发一条 4322 命令 | `raw-daemon !ps odebugd` |
+| `open <bundleId\|URL> [waitMs]` | 打开 App/URL，返回 OK/ACCEPTED/PENDING/FAIL | `open com.apple.Preferences 3000` |
+| `screen` | 读取坐标空间与状态门 | `screen` |
+| `hid-status` | 读取 SenderID 自检信息 | `hid-status` |
+| `shot [--out 文件]` | 截图→4322 `!get`→base64 解码保存 | `shot --out before.jpg` |
+| `get <设备路径> [--out 文件] [--max-bytes N]` | 取回普通文件 | `get /tmp/a.txt --out a.txt` |
+| `tap/swipe/long/drag ... [--verify]` | 发送 HID 手势；`--verify` 比较前后截图 SHA-256 | `tap 180 277 --verify` |
+| `smoke` | 只读检查 4321 `!screen`、`!hid status`、4322 `!ps odebugd` | `smoke` |
+
+`--verify` 遇到非 `OK: HID 事件已提交` 的响应会跳过对比并返回非零；截图字节变化不是语义变化的证明。客户端不会自动删除设备上的 `/tmp/ODebugShot.jpg`：roothide 下 4322 `!run` 子进程的 `/tmp` 是 jbroot 的 `/tmp`，删不到 4321 写到根文件系统的截图；该截图位于易失目录，设备下次重启后自动清除。
+
+### 6. 查看任意 App 的视图树 / 最上层控制器（跨进程）
 
 **前置**：在 设置 → ODebug → 注入调试目标应用 里勾选目标 App，**重启该 App**。
 
@@ -294,10 +571,10 @@ Top: BBPegasusSwift.BBPegasusViewController 0xf1e070c00
 
 ## 开发者指南：如何添加新命令
 
-所有命令都在 `TANDebugConsole.m` 的 `tan_eval()` 函数里，每个命令是一个 `if` 分支。
+所有命令都在 `src/TANDebugConsole.m` 的 `TANDebugConsoleEvaluateCommand()` 函数里，每个命令是一个 `if` 分支。
 按这 5 步添加：
 
-**1. 在 `tan_eval()` 加分支**（放在同类命令附近，如类相关→`!class` 后）：
+**1. 在 `TANDebugConsoleEvaluateCommand()` 加分支**（放在同类命令附近，如类相关→`!class` 后）：
 
 ```objc
 // !hello [名字] - 示例命令
@@ -330,7 +607,7 @@ if ([raw isEqualToString:@"!hello"] || [raw hasPrefix:@"!hello "]) {
 | 私有 API | 用 `valueForKey:`（KVC）访问，避免编译期依赖私有头 |
 | 崩溃保护 | 私有对象访问用 `@try/@catch` 包住 |
 | 响应 | 统一 `tan_sendRsp(fd, 结果)` 后 `return` |
-| 认证 | 客户端发 `AUTH <token> <命令>`，`tan_authParse` 去前缀，`tan_eval` 收纯命令 |
+| 认证 | 客户端发 `AUTH <token> <命令>`，`tan_authParse` 去前缀，`TANDebugConsoleEvaluateCommand` 收纯命令 |
 | 编译 | 控制台代码在 `#ifdef DEBUG` 块内 |
 
 ### 关键细节
@@ -416,7 +693,7 @@ if ([raw isEqualToString:@"!hello"] || [raw hasPrefix:@"!hello "]) {
 
 - **设置页「WLAN 直连」开关（1.0.143）**：一个开关统管 4321+4322（偏好 `debugBindAll`）。4321 改后需 respring；4322 重启后生效（`!restart` 或重启手机）。打开 ⇒ 同网段电脑**免数据线直连 `手机IP:4321/:4322`**，token 鉴权照旧；`!net` 随时查当前绑定与手机各网卡 IP。
 - 显式覆盖（优先于设置页）：`ODEBUGD_BIND` 环境变量 / `--bind` 参数（`0.0.0.0`/`lan`/`any` 开，`127.0.0.1` 关）。
-- 自给自足命令：`!putb <路径> <base64>`（分段上传）+ `!pute <路径>`（收尾 chmod）、`!dpkg <deb>`（用 jbroot 的 dpkg 装包）、`!restart`（自杀，launchd 拉起新版）⇒ **纯 Wi-Fi 即可传包/升级自己**。
+- 自给自足命令：`!putb <路径> <base64>`（分段上传）+ `!pute <路径>`（收尾 chmod）、`!dpkg <deb>`（用 jbroot 的 dpkg 装包）、`!restart`（自杀，launchd 拉起新版）⇒ **纯 Wi-Fi 即可传包/升级自己**。1.0.182 起，主机上传器先从 `!safe status` 读取当前 jbroot，写到 `<jbroot>/var/tmp`，每段读取到 `__ODEBUG_END__` 后继续，最后要求 `!ls` 能看到完整文件；这避免 `/var/mobile/Media` 或 `/tmp` 映射导致 `!pute` 成功而 `!dpkg` 报 ENOENT。
   - ⚠️ roothide 路径戏法：daemon 视角的 `/tmp` 实际落在真实 `/rootfs/private/var/tmp` ⇒ `!dpkg` 要用 `/rootfs/private/var/tmp/xxx.deb` 这个 dpkg 子进程视角的路径（真机踩过：daemon 视角路径 dpkg 报 ENOENT）。
 - Mac 侧：`odebug_console.py --host <手机IP> --port 4322 --token ty '<命令>'`（`--host` 时不起 iproxy）。
 - 备选通道：SSH（如有）`ssh -L 4322:127.0.0.1:4322` 隧道照样可用。
@@ -425,7 +702,7 @@ if ([raw isEqualToString:@"!hello"] || [raw hasPrefix:@"!hello "]) {
 
 | 文件 | 作用 |
 |------|------|
-| `odebugd.m` | 服务本体：命令解析 + 进程外注入器（约 1500 行，单文件） |
+| `src/odebugd.m` | 服务本体：命令解析 + 进程外注入器（约 1500 行，单文件） |
 | `layout/Library/LaunchDaemons/com.tanyou.odebugd.plist` | LaunchDaemon（`RunAtLoad` + `KeepAlive`、`UserName root`、`ExecuteAllowed`） |
 | `layout/usr/share/odebugd/odebugd.ent` | 权限文件：从真机 `/usr/sbin/frida-server.ent` 里挑的最小集合（`platform-application`、`task_for_pid-allow`、`dynamic-codesigning`、`run-unsigned-code`、`com.apple.private.cs.debugger` 等，缺了它 daemon 会被沙盒关住 ⇒ `sysctl` 失败、`task_for_pid` 全挂） |
 | `layout/DEBIAN/postinst` | 装完用**设备自带** `<jbroot>/usr/bin/ldid -S<x>.ent` 重签 `odebugd`，再 `launchctl load -w` |
@@ -460,16 +737,30 @@ python3 -c "import socket;s=socket.create_connection(('127.0.0.1',4321));print(s
 | `!re invoke0 <对象\|类> <selector>` | 调用无参数 BOOL getter，并明确输出 `boolValue=0/1`；其他返回类型拒绝调用 |
 | `!re snapshot <对象> <ivar>` | 只读单 ivar 的类型、偏移、原始字节和对象值 |
 | `!re addr <模块> <0x地址\|+0x偏移>` | strip PAC 后换算模块基址、运行时地址和 IDA 偏移 |
+| `!re cache-symbol <cacheUUID> <offset>` | 4321源码只读：先核当前进程缓存UUID/真实范围，再查询已加载库/符号；offset默认十进制，`0x`为十六进制，UUID可含连字符；不匹配、越界或无符号明确拒绝/未解析 |
 | `!re ui [过滤] [--depth N] [--max N] [--compact] [--no-constraints]` | 输出可限制深度、节点数和约束的结构化 UIKit JSON；合并 scene windows 与 `UIApplication.windows`，按对象身份去重以纳入独立 overlay 窗口 |
 | `!re frida <模块> <偏移> <selector>` | 按 IDA 偏移生成待审阅的 Frida Interceptor 脚本 |
 | `!re hook\|intercept <类> <selector>` | 通过 `MSHookMessageEx` 安装签名白名单内的 log-only hook |
-| `!re trace add\|list\|log\|remove\|clear` | 管理调用跟踪；`--ttl` 的绝对过期时间会跨 SpringBoard/用户空间重启保存 |
+| `!re trace add\|list\|log\|remove\|clear` | 管理调用跟踪；`--ttl` 的绝对过期时间会跨 SpringBoard/用户空间重启保存。1.0.183 起，首个 hook 安装时记录日志偏移，`trace log` 只返回本会话追加内容并显示 `sessionOffset=`，不会混入历史菜单或其他 trace。1.0.184 起，4321 和直接 hook 响应也发送 `__ODEBUG_END__`，场景不再为每条命令等待 1.5 秒静默超时 |
 | `!re mem read\|patch\|patches\|undo` | 带映射检查的读取、可逆单字节补丁和旧值账本 |
 | `!re evidence begin\|input\|status\|end\|stat\|read` | 记录场景，并支持分块读取超过 512 KB 的 JSON |
 | `!re evidence crash [数量]` | 关联最近 SpringBoard/Jetsam/backboardd 崩溃及布局、TweakInject 特征 |
+
+`!eval` 在 4321 的后台命令队列执行。表达式若构造 UIView/UIViewController/
+UIScene/CALayer，或调用 `alloc`、`init`、`window`、`view`、`layer` 等
+主线程限定 selector，必须在调用前 fail-closed；只读视图检查改用
+`!re ui`、`!re ivars`、`!re snapshot` 与 `!re vc`。这防止 UIKit 在后台
+创建隐式 CoreAnimation 事务而终止 SpringBoard。
+
+`!re snapshot` 对对象头使用 `vm_read_overwrite` 读取 isa 和 ivar 原始字节，
+不再直接解引用地址。isa 与 runtime 类表两侧都剥离 PAC 后仍无法匹配时，
+对象按已释放或生命周期不稳定处理并拒绝读取。命令仍要求调用者传入当前
+PID 下、同一采样时室内取得的活动对象地址。
 | `!replica status\|begin\|quarantine\|rollback` | 复刻文件快照、可逆隔离和恢复 |
 | `!rescue diagnose\|plan\|apply` | 白屏/白苹果诊断、一次性计划和用户空间救援 |
-| `!ps [过滤]` / `!ls <路径>` / `!cat <路径>` / `!plist read <路径>` | 进程与文件（`!ps` 是安全模式下唯一能看进程列表的途径：`/bin/ps` 在设备上不可用） |
+| `!ps [过滤]` / `!ls <路径>` / `!cat <路径>` / `!plist read <路径>` | `4322` 进程与文件命令；1.0.182 起，`4321` 也提供同一只读 `!ps [过滤]`，便于同一控制台场景同时核对 SpringBoard 与 Preferences PID（`/bin/ps` 在设备上不可用） |
+| `!get <路径> [最大字节]` | `4322` 只读下载普通文件，返回带 `BEGIN/END BASE64` 边界的 base64；默认 1 MiB、上限 4 MiB，目录/非普通文件/超限文件明确拒绝，和 `!shot` 配合可取回截图 |
+| `!notify watch <名称>` / `!notify log [n]` / `!notify clear` | `4321` 的 Darwin 通知只读观察。1.0.186 起 `log` 从最新 `WATCH-START` 开始返回；用于确认 Preferences 写回通知是否真实到达 SpringBoard，不发送通知也不改偏好 |
 | `!imgs <pid> [过滤]` / `!sym <pid> <镜像> <符号>` | 列目标进程镜像 / 调 `dlsym` 解析远端符号 |
 | `!tp <pid>` | 可行性探针：`task_for_pid` + 远端 `mach_vm_allocate/protect/write` + `task_threads` |
 | `!win <pid\|springboard> [秒]` | 只读采样目标有没有「用户态运行窗口」（注入的前提），给窗口率 |
@@ -483,7 +774,20 @@ python3 -c "import socket;s=socket.create_connection(('127.0.0.1',4321));print(s
 
 `!re` 的基础取证命令在目标进程内直接读取 Objective-C runtime、dyld 和视图树；4322 的 `!re module` 通过 `task_for_pid` 只读取远端镜像表。`selector` 和 `snapshot` 不会调用 selector、修改内存或安装 hook。证据会话最多保留 4 MiB，单条记录最多 1 MiB，超出后会明确标记截断。
 
-`!re hook`、`!re intercept`、`!re trace` 和 `!re mem patch` 会改变目标进程状态，属于高风险操作。hook 沿用 `TANHookConsole` 的 ARM64 ABI 签名白名单和纯 C 日志路径，不认识的签名会拒绝安装。调用日志包含全局 `seq`、线程标识、参数、double 和返回值。`!re mem patch` 只写一个字节，并且先检查地址是否映射、只读页能否 `vm_protect`；每次写入都会保存旧值到进程内账本。
+`!re hook`、`!re intercept`、`!re trace` 和 `!re mem patch` 会改变目标进程状态，属于高风险操作。hook 沿用 `TANHookConsole` 的 ARM64 ABI 签名白名单和纯 C 日志路径，不认识的签名会拒绝安装。白名单包含 `B@:@@`，可直接观察 `gestureRecognizer:shouldReceiveTouch:` 这类返回 BOOL 的双对象 delegate 判定，适合核对 ARC、边缘和悬停条的触摸命中。调用日志包含全局 `seq`、线程标识、参数、double 和返回值。`!re mem patch` 只写一个字节，并且先检查地址是否映射、只读页能否 `vm_protect`；每次写入都会保存旧值到进程内账本。
+
+当前未发布源码的通用trace元数据另含`receiver=%p`，便于在同一PID和采样窗口关联
+同一个实际对象；不解引用该地址，也不能跨对象释放或PID变化追读。
+`v@:`与`v@:@`正常调用原IMP并返回后，另记`[TANHookReturn]`及同一receiver、
+seq、线程；缺原IMP或抛异常不伪报返回。返回事件不重读参数/对象、不调用getter，
+旧`[TANHook]`调用计数不变。该事件只证明方法正常返回，不证明整项业务通过。
+正常返回的元数据不新增对象保留；原有ARC异常清理边界不由此修复或代签。
+其它签名没有新增完成事件；`@@:`仍未支持，C trace的ABI门继续关闭。
+此改动已有主机、双片编译和隔离候选包；acd7a2f7…ffc7c65候选已装机，
+四实际组件UUID/text及新标记匹配。原版单Notes的063/064两场景已各采同receiver
+三nil setter正常返回、270与231返回的10事件序列，并核清理为空、同PID稳定。
+这不代签副本或完整资源生命周期。版本仍1.0.197，须按SHA/UUID区分，不能仅凭
+版本号认定能力在载。此轮详细回执在TrollOpenJB的唯一台账所链trace-receiver-live证据。
 
 地址换算示例：
 
@@ -556,7 +860,7 @@ Frida 模板生成示例：
   --out diff-report.json
 ```
 
-工具会忽略 PID、时间戳、BootSessionID、ASLR slide、IMP 和对象地址等易变内容，按原来的命令顺序比较输入、类、selector、尺寸、状态和视图输出。退出码：
+工具会忽略 PID、时间戳、BootSessionID、ASLR slide、IMP 和对象地址等易变内容，按原来的命令顺序比较输入、类、selector、尺寸、状态和视图输出。场景可用 `ignored_inputs` 排除每轮自然变化的输入元数据（如 `runId`、`stage`）；这些键仍可列在 `required_inputs` 中，缺失时仍会报告 pending。退出码：
 
 - `0`：归一化后的证据一致。
 - `1`：存在已确认差异。
@@ -598,6 +902,84 @@ Frida 模板生成示例：
 
 ### 自动化与差分工具
 
+连接已运行的 IDA MCP GUI 实例：
+
+```sh
+python3 tools/ida_mcp_http.py decompile \
+  '{"addr":"0x5F598","include_addresses":false}' \
+  --port 13337 \
+  --timeout 30
+```
+
+工具会完成 initialize、保存并复用 `Mcp-Session-Id`，支持 JSON 与 SSE 响应，再执行 `tools/call`。本机已对 IDA 13337 的 `TrollOpenJB.dylib` 做了真实反编译回归。
+
+枚举实例可用工具：
+
+```sh
+python3 tools/ida_mcp_http.py --port 13337 --list-tools
+```
+
+13337、13338、13339、13342 当前均返回 66 个工具。
+
+并行查询多个 IDA 实例中的函数地址：
+
+```sh
+python3 tools/ida_mcp_http.py \
+  --config analysis/ida-instances.json \
+  --workers 4 \
+  --out analysis/ida-functions.json
+```
+
+配置中的每个实例必须有唯一 `label`，并指定 `endpoint` 或本机 `port`。每个实例可声明
+自己的 `functions`、`timeout` 和 `retries`，顶层同名字段作为默认值。工具只并发调用
+`lookup_funcs`，按配置顺序输出结构化结果，并保留每个响应实际匹配的请求 ID。
+`--dry-run` 只校验配置和生成计划，不连接 IDA。配置格式、输出字段和退出码见
+`docs/guides/ida-function-batch.md`。
+
+审计复刻项目写入的 IDA 名称和中文函数注释：
+
+```sh
+python3 tools/odebug_ida_name_audit.py \
+  /absolute/path/to/renames.json \
+  --port 13337 \
+  --json
+```
+
+该工具保持只读，只调用 `lookup_funcs`、`search_text` 和 `entity_query`，检查函数名称、函数级中文注释、可选全局量和保存记录。缺少注释字段会失败，函数名不能代替注释证据。详细规则见 `docs/guides/ida-name-audit.md`。
+
+`!re trace add` 的 ABI 模板包含 `B@:@@`、`B@:@`、`v@:{CGPoint=dd}`，以及命中测试链 `@@:{CGPoint=dd}@`（对象返回）、`B@:{CGPoint=dd}@`（BOOL 返回）和单 CGPoint 取对象 `@@:{CGPoint=dd}`；CGPoint 按 double HFA 走 d0/d1，event/返回值仍按各自寄存器转发。BOOLEAN 委托与 CGPoint 方法只在低频事件探针中使用，挂载前核对 selector 签名，完成后执行 `!re trace clear`。`--ttl <秒>` 可让 hook 到点自动恢复。
+
+#### 单 selector 一次性 trace
+
+`tools/odebug_trace_probe.py` 封装“已有 hook 拒绝 → selector 身份核对 →
+单次 TTL add → 外部动作窗口 → trace log → active list → remove → clear →
+final list”的闭环。它在 `NO_CALLS` 时不伪造调用成功，cleanup 任一步失败即
+返回 `BLOCKED`。示例：
+
+```sh
+./tools/odebug_trace_probe.py \
+  --host <OpenDebug主机> --port 4321 \
+  --token-file /private/path/odebug-token \
+  --class-name TOJBClass004 --selector TOJBMETHOD214: \
+  --ttl 30 --observe-seconds 20 \
+  --out-dir analysis/tojb-highlight-trace
+```
+
+该工具只负责 OpenDebug 命令和证据；外部手势仍由同一主 agent 在 observation
+窗口内执行。selector 命中本身不等于业务动作或 UI 行为通过。
+
+#### F03 手势命中低风险场景
+
+OpenDebug 1.0.181-2 已安装验证的动态 trace 模板能力由自动化回归覆盖。F03 仅登记以下三个 `TOJBClass041` 方法，TTL 均为 20 秒：
+
+```sh
+python3 tools/odebug_re_run.py tools/scenarios/F03-gesture-hit-test.json \\
+  --host <OpenDebug主机> --port 4321 --token-file <令牌文件> \\
+  --out-dir analysis/F03-gesture-hit-test
+```
+
+场景不触发手势、不修改布局；执行器只开启调用记录并在结束时读取证据，hook 到期后自动恢复。模板和精确命令序列由 `tests/test_f03_scenario.py` 锁定。
+
 场景执行器：
 
 ```sh
@@ -609,6 +991,30 @@ Frida 模板生成示例：
 ```
 
 它会按顺序执行 `!re evidence begin`、场景输入、观测命令和 `!re evidence end`，保存 `transcript.json` 与 `evidence.json`。先用 `--dry-run` 可以只检查命令计划。
+
+#### 真机诊断包的主机预检
+
+临时单宿主探针先在 Mac 上验包，再进入设备部署。同一批次先核对包内权限、唯一过滤目标和包身份，避免安装后才发现 Preferences 无法读取过滤文件。
+
+```sh
+python3 tools/ios_package_preflight.py \
+  --deb /private/path/probe.deb --out /private/path/probe-preflight.json \
+  --expect-id com.tanyou.tojb-f01-image-probe --expect-arch iphoneos-arm64e \
+  --expect-probe-bundle com.apple.Preferences
+```
+
+该模式要求包内只有一对匹配的 dylib 与过滤 plist、过滤文件权限为 `0644`、代码权限为 `0755`，并拒绝附带安装、卸载脚本或触发器的包。报告的 `mcpWritePlan` 给出 32,000 原始字节分段大小和段数。大包按此分段传输，合并后用报告中的 `packageSha256` 核对整包。诊断包和候选包在第一轮行为前一次性暂存并核验；各轮仅安装该轮需要的组件。分段失败可先处理传输，避免重做已经通过的手机操作。
+
+真机回合复用已建立的 MCP 会话。分别保留每轮必要的冷启动、PID 和同回合映像凭证。页面加载期间只读等待目标出现。遇到证据或传输错误时先回滚，再用同一份记录定位原因，明确区分重试读取和重做设备动作。 `odebug_replica_guard.py` 等待完整安装回执，只有第一行明确返回 `退出码=0` 才进入后续步骤。断线、超时或进程被信号终止会保存失败报告，需先核对设备现状再决定是否续跑。 DEB 和可选验证标记复用同一批次的 `jbroot` 查询结果，两个文件分别保留可见性校验。 守护观察遇到缺 PID 或安全模式状态的回执会保存失败报告并中止，避免在未知状态下执行救援。救援成功以守护进程确认同一计划已执行为准。`odebug_re_run.py` 读到完整的 `__ODEBUG_END__` 即返回，服务端继续保持连接时也无需等待空闲超时。
+
+只读核对设备时，可直接使用守护脚本的状态入口。它通过一个 `!safe status` 回执返回 `jbroot`、SpringBoard PID 和安全模式状态，支持 `--out` 保存 JSON。
+
+```sh
+python3 tools/odebug_replica_guard.py --status-only \
+  --host 127.0.0.1 --daemon-port 14322 --token-file "$HOME/.odebug_token"
+```
+
+上例使用已打开的配对 USB 转发。该入口拒绝与安装、重载或救援参数混用；字段缺失时返回失败。 后续观测可传入 `--expect-springboard-pid <首次读到的 PID>`。回执中的观测值与预期不一致时，仍输出 JSON，并返回非零状态供调用脚本中止。 也可用 `--expect-status /private/path/baseline.json` 对照先前的 `--status-only --out` 快照，一次检查 PID、jbroot 和安全模式。回执中的 `expectedStatus` 仅保留这三个预期字段，并在顶层记录实测字段及差异列表。观察结果应保存到另一文件。
 
 设置键接线审计：
 
@@ -973,6 +1379,31 @@ IDA offset、成功状态、失败原因，以及输入二进制和 evidence 的
 bundle 的 arm64e 架构、CodeDirectory、`ldid` 可读性、rpath、Tweak
 filter plist 以及指定的关键字符串。它不会安装或运行包。
 
+Mach-O 包与设备组件比对：
+
+```sh
+./tools/odebug_component_verify.py \
+  --deb packages/com.example.package.deb \
+  --device-dir /mounted/device/DynamicLibraries
+
+./tools/odebug_component_verify.py \
+  --deb packages/com.example.package.deb \
+  --jbroot /mounted/device/.jbroot-XXXXXXXX
+
+./tools/odebug_component_verify.py \
+  --deb packages/com.example.package.deb \
+  --http-config analysis/device-files.json \
+  --out analysis/component-verify.json
+```
+
+`device-dir` 可指向完整组件树，也可指向只含若干组件的目录。HTTP 配置支持
+`baseUrl`、`remoteRoot`、`headers`、`componentUrls`、`urlTemplate` 和
+`timeout`，只发送 GET 请求。工具按每个 Mach-O slice 输出原始哈希、归一化
+哈希、架构、运行期标记位置和 CodeSignature 范围；比较结果同时给出 `exact`
+与 `normalized`。normalized 会清除 roothide 写入 `__TEXT,__text` section
+header 的 8 字节运行期标记，并排除 `LC_CODE_SIGNATURE` 数据及随签名长度变化的
+`__LINKEDIT filesize`。只有所有组件的 normalized 都一致时才返回 0。
+
 ### 自动兜底是怎么工作的
 
 SpringBoard 若在**安全模式开启时**启动，tweak 加载器就没跑 ⇒ `ODebug.dylib` 不在 SB 里 ⇒
@@ -1105,7 +1536,7 @@ ssh -p 2222 mobile@127.0.0.1 'sudo dpkg -i /tmp/install.deb'
 > `applog` 每次 `fopen/fputs/fclose`、不缓冲 ⇒ 崩溃时日志最后一行就是崩溃点。
 > `postinst` 会用设备自带的 `<jbroot>/usr/bin/ldid` 按 `odebugd.ent` 重签 daemon。
 
-### 已知限制
+### 注入与安全模式已知限制
 
 1. **1.0.141 起不再依赖「用户态窗口」**（frida 式新建线程，PC 由我们设定）⇒ 屏幕熄灭、SpringBoard 全空闲也能注入；实测安全模式下 SB 重启后 5 秒内就注完了。
 2. **注入后 SB 里只有 ODebug**：其它 tweak 要 `!safe off` + `!safe respring` 才回来。
@@ -1122,6 +1553,25 @@ ssh -p 2222 mobile@127.0.0.1 'sudo dpkg -i /tmp/install.deb'
 5. **roothide 专属**：依赖 `jbroot()` 路径解析与 roothide loader 的 Filter 行为。
 6. **`!vc top` 的"最上层"是近似**：沿 presented/容器链走到不能再走为止，对 tab 控制器取
    `selectedViewController`、导航栈取 `topViewController`，一般能到当前显示页面。
+7. **HID 触摸注入需要每次启动解析当前触摸屏 SenderID**：旧实现固定 SenderID，在 iPhone16,2 / iOS 17.2.1 上会出现“HID 事件已提交”但页面不变化。1.0.202-3 起按 `PrimaryUsagePage=0x0D`、`PrimaryUsage=0x04` 选取内置触摸屏并用其 IORegistry 注册项 ID 作为 SenderID；安装后需重载 SpringBoard 才生效。1.0.203 起先用 `!hid status` 查看 `source=dynamic|fallback`；回退时仍以 `!shot` 前后对比或主机客户端 `--verify` 核对实际效果。
+
+---
+
+## 优化进展与后续方向
+
+1.0.203 已实现：
+
+- **主机侧操作客户端** `tools/odebug_mobile.py`：统一 AUTH、4321/4322、截图取回解码、HID 手势、前后截图 SHA-256 对比和只读 `smoke`。
+- **`!open` 等待语义**：可选 `waitMs`（0..10000，默认 3000）；bundleId 返回 `OK`（已确认前台）/`ACCEPTED`/`PENDING`/`FAIL`，URL 只确认系统接受。
+- **HID 自检** `!hid status`：只读报告触摸屏 SenderID 来源、屏幕状态门、最近提交的 SenderID/时间/次数和最近请求；明确 `submitted` 不等于被消费。
+- **文档与测试**：命令表、手机操作章节、主机客户端用法和单元/协议测试同步更新。
+
+仍待推进：
+
+- **统一通道命令表**：明确标出 4321 与 4322 每个同名命令（如 `!ps`、`!ls`、`!safe`）的返回差异，并让两边的帮助文本与 README 共用同一份命令声明。
+- **可选 OCR**：主机客户端目前只做截图字节对比；语义识别可接入 Vision/OCR 工具，但不应把哈希变化当作页面内容正确的充分证据。
+- **自动真机回归**：在受控设备上定期执行 `smoke → shot → tap --verify → shot`，捕获 SenderID 回退、坐标空间变化、界面无响应等回归；本次以人工真机验收为主。
+- **拆分 README**：全文已超过 1600 行；可拆成快速上手、4321 命令、4322 守护进程、安全模式、开发与取证几个文档，本文件保留总览和链接。
 
 ---
 
@@ -1187,3 +1637,69 @@ cat /var/mobile/Library/Logs/odebug-rescue.log
 这个服务的边界必须明确：`launchdhook` 本身没有注入 launchd，或整个 Relaxin bootstrap 没启动时，rescue 也不可能运行；那种情况下仍要使用 iDownload/USB 根 shell。它负责恢复“`odebugd` job 丢失/尚未注册”“job 已注册但进程卡死或 4322 不监听”以及“BaseBin 更新删除了早期 rescue plist”的场景。
 
 `odebugd` 启动时仍会做一次模板恢复作为额外保护；Library 中的 repair job 负责解决 `odebugd` 自己未启动时无法自愈的循环依赖。Relaxin 的 `rerandomizeRoot:` 会整体改名 `.jbroot-*`，因此三个 rescue plist 的 `ProgramArguments` 使用 Relaxin 维护的稳定兼容路径 `/var/jb/usr/libexec/odebug_rescue_launcher`，而不是固化当前随机 jbroot 名。原生 launcher 自己会扫描真实 `.jbroot-*` 定位 `odebugd`、`launchctl` 和 plist。安装维护脚本会尝试把两个 rescue job 注册到 `system` 域。注册失败不会触发 respring，Relaxin 下一次 startup 仍会扫描 Library 中的 repair job。
+
+### 原版窗口状态的固定采样
+
+`!re windowstate tojb` 在主线程一次性采样原版 TrollOpenJB 2.0.1 的窗口几何、
+父视图和 scene/handle/controller/host 身份，以及关闭/mini/复用状态。它只遍历已在
+UI 层级中的窗口，不接收地址、selector 或对象表达式，不读私有 ivar、CA 或图片内容。
+原版 UUID、类来源、getter IMP 来源及返回 ABI 不匹配时拒绝该项；缺字段、异常、
+非有限数和截断会显式报告。它不能证明一个功能已执行，也不覆盖脱离 UI 树的对象。
+
+通过已绑定到本机的 USB 转发采集，PID 必须来自当前设备预检：
+
+```sh
+python3 -B tools/odebug_window_state_capture.py --port 14324 \
+  --expected-pid <当前SpringBoardPID> --prompt-token --out /private/tmp/window-state.json
+```
+
+隐藏输入的凭据仅在该进程内使用；输出文件以0600新建，不覆盖已有回执。
+主机校验器拒绝 PID 漂移、错误 UUID、非主线程、不完整字段、超预算或部分失败。
+零窗口快照只证明当时未在遍历范围发现目标，不等于窗口管理器为空。
+
+`!re ui` 和 `!vc` 同样通过限时主线程采样器执行。排队超时会取消尚未启动的采样；
+已在执行的系统 getter 不能被强制中断，循环预算与合作取消限制后续工作。
+
+
+`!re windowaction tojb toggle-multiscreen` 是独立的显式动作入口：固定调用已核的
+原版 `+[TOJBBarGestureBridge toggleMultiScreenMode]`，始终在主线程，调用前核
+原版 UUID、Class/IMP 来源与精确无参 void ABI。它不接受其他类、selector 或地址。
+`status=invoked` 仅证明入口调用，需另采快照/截图验收结果。超时或异常可能发生在
+动作已启动之后，禁止自动重试；先核当前状态。只读 windowstate 不会执行此动作。
+
+动作入口目前只准入已实证的 arm64e 2.0.1：注册 IMP 必须是 RVA 0x5E2C4，
+且12字节入口指令与冻结原件一致。其他架构、方法交换、入口改写、ABI或来源不符均
+拒绝调用；这是比较门，不会调用裸地址或改写原版指令。只读快照仍支持两原版切片。
+
+普通无参 trace 仅记录元数据并转发原方法，不再按 `TOJBClass009` 名称匹配后自动
+读取额外菜单 getter；跨版本同名类不能作为对象/ABI 依据。几何取值使用显式 profile。
+
+
+windowstate 的采样范围为 `attached-original-hosts-v1`：根据原版986B8/981CC/982D8，
+只遍历原版专属TOJBClass015窗口子树和SBRootSceneWindow直接子视图；找到浮窗后
+不进入其scene子树。回执的枚举窗口数与采样宿主数分开记载。系统其他窗口不是这份
+快照的采样范围；宿主均不可见时明确报告partial，不用完整空数组代替未知。
+
+### 恢复后两次只读观察的离线对照
+
+`python3 -B tools/odebug_re_compare.py before.json after.json --recovery --incident incident.json --out comparison.json`
+
+两个观察文件使用相同的设备和启动会话摘要（deviceHash、bootHash，64 位十六进制 SHA-256）、递增的 Unix 秒 time、正整数 pid 与 daemon、布尔 normal、模块名数组 modules、按类别列文件名的 reports 字典。reportsComplete 仅在已核实观察区间覆盖完整时为 true。输入属于私有材料，报告只输出变化类别与数量，不复制原始标识、文件名和日志。
+
+可选 incident 的 stat 前两列是长度和 Unix 修改时间，watchdog 以 YYYY-MM-DD HH:MM:SS +0800 形式的带时区时间开头。时间差仅描述观察，writer 保留 null。match（0）只表示两次观测可比且所查指标一致，different（1）表示状态、报告集合变化或区间内存在事件。缺证、跨设备或跨启动返回 pending（3），参数错误为 2。此模式不访问手机，不替代功能验收。
+
+如果两次观察之间另有同设备的快照，在 `--recovery` 下按采集先后重复传入 `--between <快照.json>`。例如 `python3 -B tools/odebug_re_compare.py start.json end.json --recovery --between middle.json`。工具按相邻快照对照，记录中途出现又消失的变化、采样数量和最大间隔。中间证据缺失或时间倒序会返回 pending。未采样的时间仍属未知。
+
+### daemon 自进程内存观测（2026-12-14）
+
+现有连接和命令结束日志同时记录 RSS、TASK_VM_INFO 的 phys_footprint 和端口名数量。只查询 mach_task_self()。调用失败或返回结构不足时显示 unavailable，真实零值仍显示0。采集函数自带局部自动释放池，端口数组在读取后释放。没有改变鉴权、权限、调试路由、系统内存限额或采样频率。
+
+该改进用于核对daemon的计费内存，尚未证明历史Jetsam来源，也不提供分配栈或泄漏定案。源码测试和双架构构建通过后，仍需独立的设备部署与观测回执。
+
+### 只读辅助函数的释放边界（2026-12-14）
+
+日志格式化和标记存在性检查各自建立局部自动释放池，使临时字符串在正常返回时回收；标记判断结果和日志内容保持原语义。主机测试使用实际函数与延迟释放探针，去掉任一池可复现返回时尚未释放的情况。重载旧daemon使用明确服务标识，设备上仍以实际PID、路径和代码身份判断结果。
+
+本次真机相近窗口中，旧观测版约24分钟计费内存2.5→3.6MB，修复版约26分钟为2.5→2.6MB后保持。该结果仅覆盖所测周期及负载，不保证长期或全部负载无泄漏。
+
+2026-12-14：cache-symbol已接入现有TANReverseEvidence与namespace回归，主机真实缓存样本和arm64/arm64e对象编译通过；本轮未链接可部署包、未部署。4322守护端仍只支持既有module，不能把4321新命令当作当前设备已具备能力。ABI来源为Apple开源dyld的dyld_priv.h，弱导入缺失时返回unsupported；该命令不调用偏移处代码，也不检查其他进程内存。
