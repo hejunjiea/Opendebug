@@ -11,5 +11,5 @@
 - [x] 全量 `./test.sh` exit 0：Python 368 项通过，27 个主机 shell 脚本全部通过
 - [x] 文档：README 5.6、tools/README、台账批次10说明与状态、04-progress 顶部批次10段、planning 三文件
 - [x] 快照 `OpenDebug-10-src.tar.gz`（1770 项，36704900 字节，SHA-256 `ae2a17848cae9c9fb063ff07e75bcf247e8eebe816e412dfcca18c8016d948e6`）、`OpenDebug-10-src-sha256.txt`（99 个 `src/` 文件全 OK）与 snapshots/README 索引
-- [ ] 提交并推送 origin/main
+- [x] 提交并推送 origin/main：`1e5faf3dc61bbaa8bb3b1af777ddf8e1639799df`，远端已同步
 - 约束：未连手机、未安装/重载、未动 FLEX、默认令牌 opendebug；原生源码未变，deb 沿用批次9 `12f20443…64b4d6`

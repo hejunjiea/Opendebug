@@ -14,7 +14,7 @@
 - [x] 全量 `./test.sh`：Python 368 项 OK，27 个主机 shell 脚本通过，exit 0。
 - [x] 文档：`README.md` 5.6、`tools/README.md`、`docs/merge/01-tool-ledger.md` 批次10说明与状态、`docs/merge/04-progress.md` 顶部批次10段、本计划与发现/进度。
 - [x] 生成快照 `OpenDebug-10-src.tar.gz`（1770 项，36704900 字节，SHA-256 `ae2a1784…48e6`）、`OpenDebug-10-src-sha256.txt`（99 个 `src/` 文件全 OK）并更新 `docs/merge/snapshots/README.md`。
-- [ ] 提交本批变更并推送 `origin/main`。
+- [x] 提交本批变更并推送 `origin/main`：`1e5faf3dc61bbaa8bb3b1af777ddf8e1639799df`（feat: seal and verify exported evidence），远端 `refs/heads/main` 已核对一致。
 
 ## 约束
 不连手机、不安装/重载、不动 FLEX、默认令牌保持 `opendebug`；本批原生源码不变，沿用批次9 deb。
