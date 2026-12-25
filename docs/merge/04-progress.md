@@ -1,10 +1,11 @@
 # 执行进度
 
-## 15 真机验收续：英文界面完整显示与语言恢复（2026-12-26，真机已验，矩阵继续）
+## 15 真机验收续：三语界面与语言恢复（2026-12-26，英文/繁体/简中已实机查看，矩阵继续）
 
 - **发现与修复**：实际切到 English 后，根页英文副标题、`Available Features` 以及开关/链接说明发生截断。`ODSettingsCells.m` 为状态副标题及三列 caption 启用宽度自适应；开关与链接两行说明区 32→42 点，行高分别 66/64→76 点。`Settings/Resources/en.lproj/Localizable.strings` 将副标题精简为 `Debugging & phone control`、WLAN 说明精简为 `LAN ports 4321/4322/8090; token required`。只改英文显示，不动权限、默认令牌、协议或中文文案。
 - **最终设备实测**：候选 SHA-256 `7dc5d201a7fe9482392e504fd49c515d70a80864ffde51c31bdc408927984af1`、22,151,908 字节，已装；仅结束/重开 Preferences 进程加载新 bundle。英文上下屏所有根页标题、指标、说明完整，无省略号；打开真实 `Runtime Logs` 页见 `Export`、实时报告正文和 `Clear Logs`。恢复简体中文为唯一首选后再次打开设置，运行中、40/46、已加载、WLAN 显示与较大行距均正常；odebugd 87435、SpringBoard 87823、Preferences 88055 存活，`status.read ok=true`。原始图存于忽略的 `acceptance/language/`，不入库。
-- **回归与余项**：`test_batch13_contract.py` 6 项定向及全量 `./test.sh` exit0（Python **397**、30 shell）。繁体真机、其他字号/深浅色/VoiceOver/配置与全工具矩阵仍待验；本次不宣告目标全部完成。
+- **繁体真机续验**：临时启用繁體中文首选，从“設定→插件”打开最终候选。上下两屏“動態除錯 · 操控手機／執行中／40/46／已載入”、各权限和所有链接说明完整，长句正常换行。点“執行日誌”见繁体标题、“匯出”“清理日誌”及实时报告；未触发导出/清理。恢复为唯一简体首选并删除临时繁體后，截图确认仅剩简体中文；odebugd87435、SpringBoard88659存活，`status.read ok=true`、98项、operator_loaded、v1.0.203、age2.56s。其他字号/深浅色/VoiceOver/配置与全工具矩阵仍待验，不宣告目标全部完成。
+- **回归与余项**：`test_batch13_contract.py` 6 项定向及全量 `./test.sh` exit0（Python **397**、30 shell）。繁体验收仅追加脱敏文档，不改源码或真机包。
 
 ## 14 真机验收续：修复运行状态发布、分帧与设置页刷新（2026-12-26，真机链路已验，矩阵继续）
 
