@@ -1,0 +1,106 @@
+# 迁移台账：46 个 MCP 工具与附属能力
+
+> 日期：2026-12-25。第 0 批产物，唯一台账。状态列统一用：`未开始` / `进行中` / `已实现待验证` / `已通过` / `受限` / `阻塞`。
+> 初始登记全部为 `未开始`（已登记去向与验收口径）；1d 试点后 `tap_screen`、`screenshot` 与 `/health` 已实现待验证，`/mcp` 为进行中（仅试点子集）。批次 2 的 30 项基础操作已完成离线实现与合同测试（插件 `ODControl/Gesture/Input/Clipboard/App` 模块 + daemon 系统控制），状态统一改为 `已实现待验证`；真机音量/亮度/剪贴板与 8090 全链路验收另行确认。批次 3 的 5 项 AX 工具已完成离线实现与合同测试（`ODAXRuntime/Session/Tools/Capabilities`，按需激活、空闲恢复、协作取消与有界树查询），状态统一改为 `已实现待验证`；真机 AX 命中/点击、空闲恢复与 8090 全链路验收另行确认。批次 4 的 2 项工具 `ocr_screen`、`describe_screen`（OCR/屏幕描述）已完成离线实现与合同测试（独立 worker 进程承载 Vision 与 PaddleOCR，插件仅做编排与降级标记），状态统一改为 `已实现待验证`；真机两引擎识别、坐标映射、ROI 与 8090 全链路验收另行确认。 批次 5 的 9 项系统工具（命令执行/安装卸载/文件读写/系统日志/崩溃日志）已完成离线实现与合同测试（`ODDaemonSystemCapabilities` 接入 `ODDaemonProcessRunner/FileService/InstallService/LogService`，独立 `odebug-logreader` 辅助件，MCP `structuredContent` 门控），状态统一改为 `已实现待验证`；真机命令/安装/卸载/文件/日志/崩溃与 8090 全链路验收另行确认。
+> 工具来源：ios-mcp `src/core/MCPServer.m` 注册与分发（注册段 `2324-2867`，分发段 `2934-3056`）。OpenDebug 行号指 `src/TANDebugConsole.m`（插件 4321）或 `src/odebugd.m`（4322）。
+
+## 1. 46 个工具逐项台账
+
+| # | 工具 | ios-mcp 来源 | OpenDebug 现状 | 去重结论（唯一实现） | 批次 | 验收口径 | 状态 |
+|---:|---|---|---|---|---:|---|---|
+| 1 | press_volume_up | `MCPServer.m:2324` ▸ executeButtonPress | `ODControlCapabilities` → `ODHIDManager` 音量加键 | 迁入插件 `ODHIDManager` 硬件按键 | 2 | 真机音量实测变化；超时不重发 | 已实现待验证 |
+| 2 | press_volume_down | `:2334` | `ODControlCapabilities` → `ODHIDManager` 音量减键 | 同上 | 2 | 同上 | 已实现待验证 |
+| 3 | press_power | `:2344` | `ODControlCapabilities` → `ODHIDManager` 电源键 | 同上 | 2 | 锁屏/唤醒行为符合系统；不绕过密码锁 | 已实现待验证 |
+| 4 | press_home | `:2354` | `ODControlCapabilities` → `ODHIDManager` Home 键 | 同上 | 2 | 回主屏后截图确认 | 已实现待验证 |
+| 5 | wake_and_home | `:2364` | `ODControlCapabilities` 显式唤醒序列 + `ODHIDManager` | 插件显式唤醒指令 | 2 | 仅显式调用；失败不自动重试 | 已实现待验证 |
+| 6 | toggle_mute | `:2376` | `ODControlCapabilities` → `ODHIDManager` 静音键 | `ODHIDManager` | 2 | 静音状态实测变化 | 已实现待验证 |
+| 7 | tap_screen | `:2386` ▸ executeTap | `!tap` `TANDebugConsole.m:1203` | **复用** `!tap` + `ODHIDManager`，不迁 ios-mcp HID | 2 | 固定点坐标合同不变；点中目标控件 | 已实现待验证 |
+| 8 | tap_element | `:2398` ▸ executeTapElement | `ODAXCapabilities` → `ODAXTools` → `ODAXSession` + `ODHIDManager` | 迁入 AX 定位 + 复用 `ODHIDManager` 点击 | 3 | 元素命中后实际点击生效 | 已实现待验证 |
+| 9 | wait_for_element | `:2412` | `ODAXCapabilities` → `ODAXTools` → `ODAXSession` | 迁入 AX 等待模块（可取消） | 3 | 出现/超时/取消三路返回正确 | 已实现待验证 |
+| 10 | wait_for_disappear | `:2427` | `ODAXCapabilities` → `ODAXTools` → `ODAXSession` | 同上 | 3 | 消失/超时/取消三路返回正确 | 已实现待验证 |
+| 11 | swipe_screen | `:2442` ▸ executeSwipe | `ODGestureCapabilities` → `ODHIDManager` 滑动 | **复用** `!swipe` | 2 | 页面实际滚动；参数与旧合同一致 | 已实现待验证 |
+| 12 | get_screen_info | `:2458` | `!screen` `:1133` | **复用** `!screen`（`ODScreenManager`） | 2 | 方向/尺寸/locked/screen_on 与实机一致 | 已实现待验证 |
+| 13 | screenshot | `:2463` ▸ executeScreenshot | `!shot` `:1161` | **复用** 截图实现；取回并入统一文件通道 | 2 | 图像可解码、尺寸方向正确；>4MiB 样本可完整取回 | 已实现待验证 |
+| 14 | get_clipboard | `:2474` | `ODClipboardCapabilities`（直接读取 + 缓存回退） | 迁入插件剪贴板模块 | 2 | 读写闭环；内容不写普通日志 | 已实现待验证 |
+| 15 | set_clipboard | `:2479` | `ODClipboardCapabilities`（5 秒超时写入） | 同上 | 2 | 同上 | 已实现待验证 |
+| 16 | launch_app | `:2491` ▸ executeLaunchApp | `ODAppCapabilities`（`LSApplicationWorkspace` + 前台复核） | **复用** `!open` | 2 | 启动到前台并截图确认 | 已实现待验证 |
+| 17 | kill_app | `:2502` | `ODAppCapabilities`（`FBSSystemService`） | 插件 App 控制模块（与 launch 同一模块） | 2 | 仅终止测试 App；结果可核对 | 已实现待验证 |
+| 18 | list_apps | `:2513` | `ODAppCapabilities`（`LSApplicationProxy`，支持 user/system/all） | **复用** `!apps` | 2 | 数量/标识与设置页一致 | 已实现待验证 |
+| 19 | list_running_apps | `:2523` | `ODAppCapabilities`（SpringBoard `SBApplicationController`） | **复用** `!ps`（收敛为 odebugd 唯一进程列表） | 2 | 字段与系统进程一致 | 已实现待验证 |
+| 20 | get_frontmost_app | `:2528` | `ODAppCapabilities`（`tan_frontmostBundleId`） | **复用** `!front` | 2 | 切换 App 后返回正确 | 已实现待验证 |
+| 21 | get_ui_elements | `:2539` | `ODAXCapabilities` → `ODAXTools` → `ODAXSession` + `ODAXRuntime` | 迁入 AX 模块（按需激活 + 空闲恢复） | 3 | 元素树与被测页面一致；空闲后原状态恢复 | 已实现待验证 |
+| 22 | get_element_at_point | `:2553` | `ODAXCapabilities` → `ODAXTools` → `ODAXSession` + `ODAXRuntime` | 同上 | 3 | 命中元素与截图位置一致 | 已实现待验证 |
+| 23 | ocr_screen | `:2566` | 无 | 迁入独立 OCR worker（Vision + Paddle） | 4 | 两引擎可显式调用；失败不冒充成功 | 已实现待验证 |
+| 24 | describe_screen | `:2589` | 无 | 组合 AX + OCR，不新建识别引擎 | 4 | 描述含来源与降级标记 | 已实现待验证 |
+| 25 | input_text | `:2603` | `ODInputCapabilities` + `ODHIDManager` Unicode 注入 | 迁入插件文字输入模块 | 2 | 中文/英文/换行输入到测试输入框 | 已实现待验证 |
+| 26 | type_text | `:2614` | `ODInputCapabilities` + `ODHIDManager` 逐字注入 | 与 `input_text` 合并为同一内部函数 | 2 | 同上 | 已实现待验证 |
+| 27 | press_key | `:2626` | `ODInputCapabilities` + `ODHIDManager` 特殊按键 | 同一文字输入模块 | 2 | 回车/退格/组合按键实测 | 已实现待验证 |
+| 28 | long_press | `:2638` | `ODGestureCapabilities` → `ODHIDManager` 长按 | **复用** `!long` | 2 | 长按触发实测 | 已实现待验证 |
+| 29 | double_tap | `:2651` | `ODGestureCapabilities` → `ODHIDManager` 双击 | 补齐到 `ODHIDManager`（双击） | 2 | 双击缩放/命中实测 | 已实现待验证 |
+| 30 | drag_and_drop | `:2664` | `ODGestureCapabilities` 路径拖拽 + `ODHIDManager` | **复用** `!drag`，参数对齐旧合同 | 2 | 拖拽路径/落点实测 | 已实现待验证 |
+| 31 | open_url | `:2698` | `ODAppCapabilities`（`LSApplicationWorkspace`） | **复用** `!open`（URL 分支） | 2 | scheme 打开结果可核对 | 已实现待验证 |
+| 32 | get_device_info | `:2710` | `ODDaemonCapabilities`（`!sys` + 结构化字段） | **复用** `!sys`（odebugd 唯一实现，补字段） | 2 | 型号/iOS/越狱类型等与实机一致 | 已实现待验证 |
+| 33 | run_command | `ODDaemonSystemCapabilities` → `ODDaemonProcessRunner`（`/bin/sh -lc`，30 s 上限，512 KiB 截断） | `!run` `odebugd.m:2638` | **复用** `!run`，明确 shell 语义差异 | 5 | 标准输出/退出码/超时正确；不自动提权 | 已实现待验证 |
+| 34 | get_brightness | `:2734` | `ODDaemonCapabilities`（BKS 当前背光） | 迁入 `odebugd` 系统设置模块 | 2 | 读值与设置页一致 | 已实现待验证 |
+| 35 | set_brightness | `:2739` | `ODDaemonCapabilities`（BKS 设置 0.0-1.0） | 同上 | 2 | 设值生效并恢复原值 | 已实现待验证 |
+| 36 | get_volume | `:2751` | `ODDaemonCapabilities`（AVSystemController 媒体音量） | 同上 | 2 | 读值正确 | 已实现待验证 |
+| 37 | set_volume | `:2756` | `ODDaemonCapabilities`（AVSystemController 设置 0.0-1.0） | 同上 | 2 | 设值生效并恢复原值 | 已实现待验证 |
+| 38 | install_app | `ODDaemonSystemCapabilities` → `ODDaemonInstallService`（DEB/IPA/TIPA；系统 `appinst`/`LSApplicationWorkspace`） | `!dpkg` `odebugd.m:2758`（仅 deb） | **复用** `odebugd` 安装通道；IPA 在同一通道扩展，绕过签名校验部分不迁 | 5 | 授权窗口内安装测试包；卸载可回退 | 已实现待验证 |
+| 39 | uninstall_app | `ODDaemonSystemCapabilities` → `ODDaemonInstallService`（bundle_id 走 `LSApplicationWorkspace`，package_id 走 `dpkg -r`） | 无 | 迁入 `odebugd` 安装/卸载通道 | 5 | 只卸测试包；用户数据不误删 | 已实现待验证 |
+| 40 | get_app_info | `:2795` | `ODAppCapabilities`（`LSApplicationProxy` + entitlements） | **复用** `!bundle`，补容器路径/entitlements 字段 | 2 | 路径/版本/权限与实机一致 | 已实现待验证 |
+| 41 | list_dir | `ODDaemonSystemCapabilities` → `ODDaemonFileService`（类型/大小/mode/mtime/软链目标） | `!ls` `:1651` / `odebugd.m:369` | **复用** `odebugd` `!ls`（唯一实现） | 5 | 属主/权限/大小/软链正确 | 已实现待验证 |
+| 42 | read_file | `ODDaemonSystemCapabilities` → `ODDaemonFileService`（文本/二进制自动 base64，默认 512 KiB、上限 4 MiB） | `!cat` `:1668` / `!get` `odebugd.m:2707` | **复用** 统一文件读通道（流式，突破 4MiB） | 5 | 字节级一致；大文件不整块进 SpringBoard | 已实现待验证 |
+| 43 | write_file | `ODDaemonSystemCapabilities` → `ODDaemonFileService`（UTF-8 或 base64，原子写入） | `!putb` `:2679` / `!pute` `:2696` | **复用** 统一上传通道（流式） | 5 | 字节级一致；权限语义明确 | 已实现待验证 |
+| 44 | get_syslog | `ODDaemonSystemCapabilities` → `ODDaemonLogService` + 独立辅助件 `odebug-logreader`（真实活捕获） | 无（`!log` 仅 daemon 自身日志） | 迁入 `odebugd` + `mcp-logreader` 辅助件 | 5 | 活捕获/退出/超时正确，有界 | 已实现待验证 |
+| 45 | get_crash_logs | `ODDaemonSystemCapabilities` → `ODDaemonLogService`（CrashReporter 目录扫描、bundle 前缀过滤、inode 去重） | 无 | 迁入 `odebugd` 崩溃日志模块 | 5 | 列表按 bundle 过滤正确 | 已实现待验证 |
+| 46 | read_crash_log | `ODDaemonSystemCapabilities` → `ODDaemonLogService`（按列表返回路径读取） | 无 | 同上 | 5 | 读取有界、路径校验、内容完整 | 已实现待验证 |
+
+批次汇总：批次 2 = 30 项；批次 3 = 5 项；批次 4 = 2 项；批次 5 = 9 项；合计 46。
+
+## 2. HTTP 端点
+
+| 端点 | ios-mcp 来源 | 合并去向 | 验收 | 状态 |
+|---|---|---|---|---|
+| `GET /health` | `MCPServer.m:1662` | `odebugd` MCP 适配器；携带认证状态、版本、镜像 SHA-256、能力状态 | 无认证/有认证两种状态返回正确 | 已实现待验证 |
+| `POST/GET /mcp` | `MCPServer.m:1595-1650` | 同一适配器；工具名/参数合同不变 | 46 项工具列表与调用可经会话完成 | 进行中 |
+| `POST /upload_file` | `MCPServer.m:1648-1657`（`X-Filename`） | `odebugd` MCP 适配器 `ODMCPTransfer.m`：头读完即交 leftover，64 KiB 分块边收边写 `<uuid>-<文件名>`，500 MiB 上限，失败删除半成品 | 大文件上传字节一致、有大小限制 | 已实现待验证 |
+| `GET /download_file?path=` | `MCPServer.m:1658-1661` | `ODMCPTransfer.m`：越狱根解析 + 仅普通文件，64 KiB 分块流式写出，文件名清洗防头注入 | 大文件下载完整、路径受控 | 已实现待验证 |
+
+> 1d 试点说明（2026-12-25）：`ODMCP` 已接入 `ODRouter`，`/health`、`/mcp` 的 `initialize`、`tools/list`、`tools/call` 中 `screenshot`/`tap_screen` 已通过宿主离线 mock 验证；46 项全量实现、`/upload_file`、`/download_file` 与真机验收留待后续批次。
+>
+> 批次6 说明（2026-12-26）：`/upload_file`、`/download_file` 已迁入 `ODMCPTransfer.m` 并完成宿主离线验证（含 5 MiB 上传、6 MiB 下载、100-continue、半成品清理、非普通文件与头注入防护）；两行状态改 `已实现待验证`，真机验收留待后续。旧下载的锁屏 403 守卫在新架构暂无对应接口，本批未加。
+
+## 3. 设置、辅助件、模型与许可证
+
+| 迁移项 | 来源 | 去向 | 状态 |
+|---|---|---|---|
+| 偏好键 `enabled`、`port`、`debugLoggingEnabled`、`authToken`、`localOnly` | ios-mcp `IOSMCPPreferences.h:6-16` | 批次7：`src/shared/ODPreferences.*` 统一解析并并入 `com.tanyou.opendebug.settings`——`mcpEnabled`（默认开）、`mcpPort`（默认 8090，1024–65535）、令牌沿用 `debugAuthToken`（默认 opendebug，不改值）、WLAN 访问沿用 `debugBindAll`（等价旧 `localOnly` 取反）；`odebugd` 启动时应用开关与端口，设置页新增「MCP 服务」页；`debugLoggingEnabled` 未迁入（OpenDebug 日志常开，证据链依赖） | 已实现待验证 |
+| 多语言资源（en / zh-Hans / zh-Hant） | ios-mcp `prefs/Resources/*.lproj` | 并入 OpenDebug Settings 资源 | 未开始 |
+| 模型/引擎：PaddleOCR（PP-OCRv5 mobile、ONNX Runtime 1.20.1、OpenCV 4.10.0、Clipper 6.4.2） | ios-mcp `third_party/paddleocr/` | 独立 OCR worker 依赖已随仓落地（`third_party/paddleocr/` 模型/运行时/许可；`ocr-worker/` 构建为 `/usr/libexec/odebug-ocr-worker`；批次4完成） | 已实现待验证 |
+| `mcp-ocr-worker` | ios-mcp 根目录 | 独立 worker 已落地为 `ocr-worker/`（安装名 `odebug-ocr-worker`，批次4完成） | 已实现待验证 |
+| `mcp-logreader` | ios-mcp 根目录 | 日志辅助件已落地为 `logreader/`（安装名 `odebug-logreader`，批次5完成） | 已实现待验证 |
+| `mcp-root` / `mcp-roothelper` | ios-mcp 根目录 | 仅保留合并后仍需要的提权辅助；未验证能力不默认启用 | 未开始 |
+| `mcp-ldid` / ldid（AGPL-3.0） | ios-mcp `third_party/ldid/` | 仅在与签名校验绕过无关、确需的授权流程中保留；否则不随合并包分发 | 未开始 |
+| AppSync / appinst / `mcp-appinst`（GPL-3.0-or-later） | ios-mcp `AppSync/` | 签名校验绕过路径不迁入；对应辅助件不随合并包分发 | 受限（范围差异） |
+| 电脑工具 `odebug_mobile.py` | OpenDebug `tools/` | 批次8：全部子命令中文帮助；新增只读 `doctor` 连接检查（4321 `!screen`/`!hid status`、4322 `!ps odebugd`，中文通过/失败结论）；全局 `--evidence-dir`/`--evidence-zip` 经 `tools/odebug_evidence.py` 导出分组证据包（身份/结果/日志/截图，AUTH 与令牌自动脱敏，`token_included=false`）；截图/点击/滑动等原有命令与输出格式保持不变。尚未完成：控制台 HID 文本输入命令，待插件侧接入后补电脑端子命令 | 进行中 |
+| 旧控制台 `odebug.sh` | OpenDebug 根目录 | 保留，作为高级入口；批次9：4321 控制台补 `!text`/`!type`/`!key` 输入命令（经 `ODRouter` 调用 `input_text`/`press_key`）；插件侧重复的 `!ps/!ls/!cat/!sys/!safe` 旧实现已删除，统一转发 4322 | 进行中 |
+| 许可证与归属 | ios-mcp `THIRD_PARTY_NOTICES.md`、`LICENSE`、`NOTICE`；OpenDebug 无顶层 LICENSE | 已产出 `docs/merge/02-licenses.md`；OCR 模型/运行时许可随包 stage（`tools/stage_ocr_worker.sh`），不把整个仓库称为统一许可 | 已实现待验证 |
+
+## 4. 去重记号
+
+- 本台账中 18 项标为“**复用**”：ios-mcp 对应实现不迁入，只补协议适配。
+- 28 项标为“迁入”：落到 `docs/merge/02-dedup-matrix.md` 指定的唯一模块，不产生第二份实现。
+- OpenDebug 内部重复命令（`!ps/!ls/!cat/!get/!sys/!plist/!safe/!notify/!mem/!hook` 等）的收敛见去重矩阵第 3 节。
+
+## 5. 批次8 说明（2026-12-26）
+
+- `odebug_mobile.py` 保持只依赖 Python 3 标准库；新增 `tools/odebug_evidence.py` 同为标准库。
+- `doctor` 只读，不点击、不注入、不改手机状态；证据目录固定为 `manifest.json`、`results/results.json`、`results/commands.jsonl`、`logs/console.log`、`logs/daemon.log`、`screenshots/NNN-<标签>.jpg`。
+- 离线测试使用回环假设备验证命令编排、脱敏与 zip 打包；真机 `doctor` 与证据包验收留待后续确认。
+
+## 6. 批次9 说明（2026-12-26）
+
+- 4321 控制台新增 `!text <文本>`（别名 `!type`）与 `!key <按键名>`：只做参数解析与旧式中文打印，注入动作经 `ODRouter` 调用 `input_text` / `press_key`（`ODEntryConsole` 按令牌信任，不受三档开关影响），与 MCP 共用同一处理函数，不新增第二套注入实现。
+- 电脑端 `tools/odebug_mobile.py` 新增 `text` / `key` 子命令：`text` 保留原文空格与中文、拒绝换行/回车/NUL；`key` 拒绝空白；成功以 `✅` 开头返回 0，否则返回 1。
+- 删除插件侧已收敛的重复实现：`tan_cmd_safe/ps/ls/cat/sys` 与 `tan_listProcesses`；进程列表唯一实现为 odebugd `allProcs`，控制台 `!ps` 经 `ODPluginForwardCanonicalCommand` 原样转发 4322（`!ls/!cat/!sys/!plist/!safe` 同路径）。
+- 离线合同测试与主机工具测试覆盖；真机中文/emoji 输入、特殊按键与焦点输入验收留待后续确认。

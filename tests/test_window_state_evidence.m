@@ -68,7 +68,7 @@ void TWFixtureActionMode(NSUInteger mode) { FixtureActionMode=mode; }
 @end
 
 #elif defined(TAN_WINDOW_FOUNDATION_TEST)
-#import "../src/TANWindowStateEvidence.m"
+#import "../src/plugin/TANWindowStateEvidence.m"
 int main(void) { @autoreleasepool {
     NSString *receipt=TANWindowStateReceipt(@"tojb");
     NSDictionary *d=[NSJSONSerialization JSONObjectWithData:[receipt dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
@@ -81,7 +81,7 @@ int main(void) { @autoreleasepool {
  }return 0; }
 #else
 #define TAN_WINDOW_STATE_TESTING 1
-#import "../src/TANWindowStateEvidence.m"
+#import "../src/plugin/TANWindowStateEvidence.m"
 static NSUInteger reads;
 static id WrongOwner(id object,SEL selector) { return @"untrusted"; }
 static void MainRead(void) { NSCAssert(NSThread.isMainThread,@"main UIKit getter"); reads++; }

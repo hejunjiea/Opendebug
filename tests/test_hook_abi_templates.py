@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 
 
-SOURCE = Path(__file__).resolve().parents[1] / "src" / "TANHookConsole.m"
+SOURCE = Path(__file__).resolve().parents[1] / "src" / "plugin" / "TANHookConsole.m"
 
 
 class HookABITemplateTests(unittest.TestCase):

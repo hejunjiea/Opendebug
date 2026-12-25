@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "src" / "TANReconIndex.m"
+SOURCE = ROOT / "src" / "plugin" / "TANReconIndex.m"
 sys.path.insert(0, str(ROOT / "tools"))
 
 import odbg_recon_index as index  # noqa: E402
@@ -126,14 +126,14 @@ class DeviceSourceTests(unittest.TestCase):
         self.assertIn("TANHookLogTailText", source)
 
     def test_hook_console_exports_helpers(self):
-        console = (ROOT / "src" / "TANHookConsole.m").read_text(encoding="utf-8")
+        console = (ROOT / "src" / "plugin" / "TANHookConsole.m").read_text(encoding="utf-8")
         self.assertIn("NSString *TANHookNormalizedSignature(Class cls, SEL sel)", console)
         self.assertIn("BOOL TANHookSupportsSignature(NSString *encoding)", console)
         self.assertIn("NSString *TANHookLogTailText(NSInteger lines)", console)
         self.assertIn("TANIdxHintForSelector", console)
 
     def test_console_routes_idx_before_hook(self):
-        console = (ROOT / "src" / "TANDebugConsole.m").read_text(encoding="utf-8")
+        console = (ROOT / "src" / "plugin" / "TANDebugConsole.m").read_text(encoding="utf-8")
         self.assertIn('[raw hasPrefix:@"!idx"]', console)
         self.assertLess(console.index('hasPrefix:@"!idx"'), console.index('hasPrefix:@"!hook"'))
         self.assertIn('!idx check <类> <sel>', console)

@@ -1,6 +1,6 @@
 #import <Foundation/Foundation.h>
 #import <dlfcn.h>
-#import "../src/TANSettingsImageEvidence.m"
+#import "../src/plugin/TANSettingsImageEvidence.m"
 
 
 static void Require(BOOL ok, NSString *message) {

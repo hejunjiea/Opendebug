@@ -4,7 +4,7 @@ set -eu
 repo=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 script="$repo/layout/usr/libexec/odebug-rescue"
 control_version=$(awk '/^Version:/{print $2; exit}' "$repo/control")
-grep -Fq "static NSString *gVersion = @\"$control_version\";" "$repo/src/odebugd.m"
+grep -Fq "NSString *gVersion = @\"$control_version\";" "$repo/src/daemon"/*.m
 
 for plist in \
     "$repo/layout/basebin/LaunchDaemons/com.tanyou.odebug-rescue.plist" \
@@ -24,20 +24,20 @@ grep -Fq 'rm -f /var/mobile/Library/Logs/odebug-rescue' \
     "$repo/layout/DEBIAN/postrm"
 grep -Fq '"$LCTL" bootout "$rescue_domain/$rescue_label"' \
     "$repo/layout/DEBIAN/postinst"
-grep -Fq 'installStableRescueHelper();' "$repo/src/odebugd.m"
-grep -Fq '@"/var/mobile/Library/Logs/odebug-rescue"' "$repo/src/odebugd.m"
-grep -Fq '/usr/libexec/odebug_rescue_launcher' "$repo/src/odebugd.m"
+grep -Fq 'installStableRescueHelper();' "$repo/src/daemon"/*.m
+grep -Fq '@"/var/mobile/Library/Logs/odebug-rescue"' "$repo/src/daemon"/*.m
+grep -Fq '/usr/libexec/odebug_rescue_launcher' "$repo/src/daemon"/*.m
 grep -Fq '/var/jb/usr/libexec/odebug_rescue_launcher' "$repo/layout/DEBIAN/postinst"
-grep -Fq '!run <路径> [参数]' "$repo/src/odebugd.m"
-grep -Fq 'static NSString *cmdRunCapture(NSString *arg)' "$repo/src/odebugd.m"
-grep -Fq 'if ([cmd hasPrefix:@"!run "])' "$repo/src/odebugd.m"
-grep -Fq '!notify <name>' "$repo/src/odebugd.m"
-grep -Fq 'static NSString *cmdNotify(NSString *arg)' "$repo/src/odebugd.m"
-grep -Fq 'if ([cmd hasPrefix:@"!notify "])' "$repo/src/odebugd.m"
-grep -Fq 'posix_spawn rc=%d error=%d pid=%d' "$repo/src/odebugd.m"
-grep -Fq '❌ posix_spawn(%@) rc=%d error=%d' "$repo/src/odebugd.m"
-grep -Fq 'rc, rc, pid' "$repo/src/odebugd.m"
-! grep -Fq 'int spawnErrno = errno;' "$repo/src/odebugd.m"
+grep -Fq '!run <路径> [参数]' "$repo/src/daemon"/*.m
+grep -Fq 'NSString *cmdRunCapture(NSString *arg)' "$repo/src/daemon"/*.m
+grep -Fq 'if ([cmd hasPrefix:@"!run "])' "$repo/src/daemon"/*.m
+grep -Fq '!notify <name>' "$repo/src/daemon"/*.m
+grep -Fq 'NSString *cmdNotify(NSString *arg)' "$repo/src/daemon"/*.m
+grep -Fq 'if ([cmd hasPrefix:@"!notify "])' "$repo/src/daemon"/*.m
+grep -Fq 'posix_spawn rc=%d error=%d pid=%d' "$repo/src/daemon"/*.m
+grep -Fq '❌ posix_spawn(%@) rc=%d error=%d' "$repo/src/daemon"/*.m
+grep -Fq 'rc, rc, pid' "$repo/src/daemon"/*.m
+! grep -Fq 'int spawnErrno = errno;' "$repo/src/daemon"/*.m
 grep -Fq 'sign_for_launchd "$RESCUE_HELPER_SOURCE" "$RESCUE_ENT" "rescue launcher"' \
     "$repo/layout/DEBIAN/postinst"
 grep -Fq 'sign_for_launchd "$RESCUE_HELPER" "$RESCUE_ENT" "staged rescue launcher"' \
@@ -49,10 +49,10 @@ sign_source_line=$(grep -nF 'sign_for_launchd "$RESCUE_HELPER_SOURCE"' \
 odebug_bootstrap_line=$(grep -nF '"$LCTL" bootstrap system "$SVC"' \
     "$repo/layout/DEBIAN/postinst" | cut -d: -f1)
 test "$sign_source_line" -lt "$odebug_bootstrap_line"
-grep -Fq 'odebug_rescue_launcher_FILES = src/odebug_rescue_launcher.c' "$repo/Makefile"
+grep -Fq 'odebug_rescue_launcher_FILES = $(wildcard src/rescue/*.c)' "$repo/Makefile"
 grep -Fq 'odebug_rescue_launcher_INSTALL_PATH = /usr/libexec' "$repo/Makefile"
-grep -Fq 'setenv("ODEBUG_RESCUE_JBROOT", root, 1);' "$repo/src/odebug_rescue_launcher.c"
-grep -Fq '"--probe-port"' "$repo/src/odebug_rescue_launcher.c"
+grep -Fq 'setenv("ODEBUG_RESCUE_JBROOT", root, 1);' "$repo/src/rescue/odebug_rescue_launcher.c"
+grep -Fq '"--probe-port"' "$repo/src/rescue/odebug_rescue_launcher.c"
 grep -Fq 'for label in "$LABEL" "$EARLY_LABEL" "$REPAIR_LABEL"' \
     "$repo/layout/usr/libexec/odebug-rescue"
 

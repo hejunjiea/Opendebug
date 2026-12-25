@@ -4,7 +4,8 @@
 
 ## 主机操作与通信
 
-- `odebug_mobile.py`：统一的 4321/4322 主机客户端（open、screen、hid-status、shot/get、HID、smoke、前后截图校验）
+- `odebug_mobile.py`：统一的 4321/4322 主机客户端（中文帮助、`doctor` 只读连接检查、open、screen、hid-status、shot/get、HID 手势与 `text`/`key` 文本按键输入、smoke、前后截图校验、`--evidence-dir/--evidence-zip` 分组证据导出）
+- `odebug_evidence.py`：主机客户端的分组证据记录与 zip 打包（仅标准库，自动脱敏 AUTH 与令牌，不写入证据包）
 - `odebug_wire_client.py`：最小的 `AUTH ...` 文本协议客户端，供其他脚本复用
 - `usb_rescue_status.py`：USB 救援状态查询
 - `safemode_frida.py`：安全模式下的 Frida 辅助工具

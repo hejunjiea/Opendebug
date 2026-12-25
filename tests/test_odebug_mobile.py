@@ -119,6 +119,63 @@ class ODebugMobileTests(unittest.TestCase):
         with self.assertRaises(odebug_mobile.ODebugError):
             odebug_mobile.MobileClient.screenshot(client, "/tmp/x.jpg")
 
+    def test_text_preserves_spaces_and_rejects_newlines_before_network(self):
+        parser = odebug_mobile.build_parser()
+        args = parser.parse_args(["--token", "t", "text", "  你好 world  "])
+        self.assertEqual(args.text, "  你好 world  ")
+        calls = []
+
+        class Client:
+            def console(self, command):
+                calls.append(command)
+                return "✅ 已输入 12 个字符"
+
+        self.assertEqual(odebug_mobile.command_text(Client(), args), 0)
+        self.assertEqual(calls, ["!text   你好 world  "])
+
+        class NoNetwork:
+            timeout = 1.0
+
+            def console(self, *_args, **_kwargs):
+                raise AssertionError("network must not be touched for invalid input")
+
+        for bad in ("", "a\nb", "a\rb", "a\x00b"):
+            args = parser.parse_args(["--token", "t", "text", bad])
+            with self.assertRaises(odebug_mobile.ODebugError):
+                odebug_mobile.command_text(NoNetwork(), args)
+
+    def test_key_command_reports_success_and_failure(self):
+        parser = odebug_mobile.build_parser()
+        args = parser.parse_args(["--token", "t", "key", "volumeUp"])
+        self.assertEqual(args.key, "volumeUp")
+
+        class Client:
+            def __init__(self, response):
+                self.response = response
+                self.commands = []
+
+            def console(self, command):
+                self.commands.append(command)
+                return self.response
+
+        client = Client("✅ 已发送按键：volumeUp")
+        self.assertEqual(odebug_mobile.command_key(client, args), 0)
+        self.assertEqual(client.commands, ["!key volumeUp"])
+        self.assertEqual(
+            odebug_mobile.command_key(Client("❌ 按键失败：unknown key"), args), 1
+        )
+
+        class NoNetwork:
+            timeout = 1.0
+
+            def console(self, *_args, **_kwargs):
+                raise AssertionError("network must not be touched for invalid input")
+
+        for bad in ("", "a b", "enter\n!tap 1 2"):
+            args = parser.parse_args(["--token", "t", "key", bad])
+            with self.assertRaises(odebug_mobile.ODebugError):
+                odebug_mobile.command_key(NoNetwork(), args)
+
 
 if __name__ == "__main__":
     unittest.main()

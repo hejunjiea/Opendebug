@@ -46,6 +46,13 @@ def main():
     try:
         package_root = os.path.join(tmp, "root")
         subprocess.run(["dpkg-deb", "-R", deb, package_root], check=True)
+        # Finder can recreate .DS_Store in a staging directory between the
+        # make hook and the final control repack. Strip it from the unpacked
+        # payload so it never ships at / (or beside a bundle).
+        subprocess.run(
+            ["find", package_root, "-name", ".DS_Store", "-type", "f", "-delete"],
+            check=True,
+        )
         control_path = os.path.join(package_root, "DEBIAN", "control")
         with open(control_path, encoding="utf-8") as f:
             fields = parse_fields(f.read())

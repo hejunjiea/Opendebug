@@ -24,5 +24,9 @@ TOKEN=*
 # 本地 IDA/复刻取证包含专有伪代码和源码片段，默认不提交
 analysis/
 
+# 本地源码快照体积大，且可能包含设备取证、历史日志等本地状态，只保留在电脑
+docs/merge/baseline/
+docs/merge/snapshots/*.tar.gz
+
 # 博客为独立仓库，父仓库不跟踪
 blog-site/

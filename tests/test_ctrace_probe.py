@@ -171,7 +171,7 @@ class CTraceTimingTests(unittest.TestCase):
         self.assertEqual((v["duplicateLines"], v["invalidPairs"]), (1, 1))
 
     def test_native_record_contract(self):
-        source = (ROOT / "src" / "TANFunctionTrace.m").read_text()
+        source = (ROOT / "src" / "plugin" / "TANFunctionTrace.m").read_text()
         self.assertEqual(source.count("tick=%llu tid=%llu timebase_numer=%u timebase_denom=%u"), 2)
         self.assertEqual(source.count("uint64_t traceTick = mach_absolute_time();"), 2)
         self.assertIn("mach_timebase_info(&traceBase);", source)

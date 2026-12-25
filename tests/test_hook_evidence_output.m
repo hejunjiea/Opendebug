@@ -40,6 +40,23 @@ static NSUInteger gScreenCaptureCalls = 0;
 - (BOOL)dragFromPoint:(CGPoint)from toPoint:(CGPoint)to
          holdDuration:(NSTimeInterval)holdMs moveDuration:(NSTimeInterval)moveMs
                 steps:(NSInteger)steps error:(NSString **)error { return NO; }
+- (BOOL)dragAlongPoints:(NSArray<NSValue *> *)points
+           holdDuration:(NSTimeInterval)holdMs
+           moveDuration:(NSTimeInterval)moveMs
+                  steps:(NSInteger)steps
+                  error:(NSString **)error { return NO; }
+- (BOOL)doubleTapAtPoint:(CGPoint)point
+              intervalMs:(NSTimeInterval)intervalMs
+                   error:(NSString **)error { return NO; }
+- (BOOL)pressButton:(ODHIDButton)button
+          durationMs:(NSTimeInterval)durationMs
+               error:(NSString **)error { return NO; }
+- (BOOL)sendText:(NSString *)text
+       chunkSize:(NSUInteger)chunkSize
+         delayMs:(NSTimeInterval)delayMs
+           error:(NSString **)error { return NO; }
+- (BOOL)pressKey:(NSString *)keyName
+           error:(NSString **)error { return NO; }
 - (NSString *)statusText { return @""; }
 @end
 

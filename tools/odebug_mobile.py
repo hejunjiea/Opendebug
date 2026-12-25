@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Host-side helper for driving an iPhone through ODebug 4321/4322.
+"""OpenDebug 电脑端工具：通过 4321/4322 两端口连接、操作手机并导出证据。
 
-It wraps the common two-port workflow:
-  AUTH <token> <command>
-  !open / !screen / !shot / HID on 4321
-  !get / !run / !ps on 4322
+流程：先 AUTH <令牌> <命令>，再在 4321 插件控制台执行 !open / !screen /
+!shot / !tap 等，在 4322 守护进程执行 !get / !ps 等。
 
-No third-party modules are required. The token is read from --token or
-ODEBUG_TOKEN (ODEBUG_WIRE_TOKEN is accepted for compatibility).
+常用步骤：
+  doctor                         只读连接检查（端口、令牌、插件、HID、守护进程）
+  shot / tap --verify / swipe    截图、点击滑动并对比前后画面
+  text "文本" / key enter        向当前焦点输入文本、发送特殊按键（不自动回车）
+  --evidence-dir 目录            把截图、日志、身份与结果写入分组证据目录
+
+只使用 Python 3 标准库。令牌从 --token 或环境变量 ODEBUG_TOKEN 读取
+（兼容 ODEBUG_WIRE_TOKEN），不会写入证据包、日志或命令记录。
 """
 
 import argparse
@@ -20,6 +24,8 @@ import re
 import socket
 import sys
 import time
+
+from odebug_evidence import EvidenceRecorder
 
 
 END_MARKER = b"__ODEBUG_END__"
@@ -115,36 +121,58 @@ def decode_get_response(text):
 
 
 class MobileClient:
-    def __init__(self, args):
+    def __init__(self, args, recorder=None):
         self.host = args.host
         self.console_port = args.console_port
         self.daemon_port = args.daemon_port
         self.token = args.token
         self.timeout = args.timeout
+        self.recorder = recorder
+
+    def _call(self, channel, port, command, timeout):
+        started = time.monotonic()
+        response = ""
+        error = None
+        try:
+            response = read_response(self.host, port, self.token, command, timeout=timeout)
+            return response
+        except Exception as exc:
+            error = exc
+            raise
+        finally:
+            if self.recorder is not None:
+                stripped = response.strip()
+                ok = error is None and not stripped.startswith(("FAIL", "❌"))
+                self.recorder.record_exchange(
+                    channel,
+                    command,
+                    response,
+                    ok=ok,
+                    duration_ms=(time.monotonic() - started) * 1000.0,
+                    error=str(error) if error is not None else None,
+                )
 
     def console(self, command, timeout=None):
-        return read_response(
-            self.host,
+        return self._call(
+            "console",
             self.console_port,
-            self.token,
             command,
-            timeout=self.timeout if timeout is None else timeout,
+            self.timeout if timeout is None else timeout,
         )
 
     def daemon(self, command, timeout=None):
-        return read_response(
-            self.host,
+        return self._call(
+            "daemon",
             self.daemon_port,
-            self.token,
             command,
-            timeout=self.timeout if timeout is None else timeout,
+            self.timeout if timeout is None else timeout,
         )
 
     def fetch(self, device_path, max_bytes=1048576):
         response = self.daemon("!get %s %d" % (device_path, max_bytes))
         return response, decode_get_response(response)
 
-    def screenshot(self, device_path):
+    def screenshot(self, device_path, label=None):
         require_line_value(device_path, "device screenshot path")
         if not device_path.startswith("/"):
             raise ODebugError("screenshot path must be absolute")
@@ -154,12 +182,15 @@ class MobileClient:
             raise ODebugError("screenshot failed: %s" % (first or "(empty response)"))
         saved_path = first[len(SCREENSHOT_PREFIX):].strip()
         _, payload = self.fetch(saved_path, 4 * 1024 * 1024)
-        return {
+        result = {
             "device_path": saved_path,
             "bytes": len(payload),
             "data": payload,
             "sha256": hashlib.sha256(payload).hexdigest(),
         }
+        if self.recorder is not None:
+            result["evidence"] = self.recorder.save_screenshot(label or "screenshot", payload)
+        return result
 
 
 def format_number(value):
@@ -172,13 +203,13 @@ def add_verify_flags(parser):
     parser.add_argument(
         "--verify",
         action="store_true",
-        help="take before/after screenshots and compare SHA-256",
+        help="操作前后各截一张图并比较 SHA-256（字节变化不等于界面语义变化）",
     )
     parser.add_argument(
         "--settle",
         type=float,
         default=0.8,
-        help="seconds to wait before the after screenshot (default 0.8)",
+        help="操作后等待多少秒再截第二张图（默认 0.8）",
     )
 
 
@@ -197,17 +228,25 @@ def validate_range(value, low, high, label):
 def run_gesture(client, args, command):
     before = None
     if args.verify:
-        before = client.screenshot(DEFAULT_SCREENSHOT_PATH)
+        before = client.screenshot(DEFAULT_SCREENSHOT_PATH, label="before")
         print("before: sha256=%s bytes=%d" % (before["sha256"], before["bytes"]))
     response = client.console(command)
     print(response)
     if args.verify:
         if not response.strip().startswith("OK: HID 事件已提交"):
             print("verify: skipped (HID command was not accepted)")
+            if getattr(client, "recorder", None) is not None:
+                client.recorder.add_check("hid_accepted", False, "HID 命令未被接受，未做前后截图对比")
             return 1
         time.sleep(max(0.0, args.settle))
-        after = client.screenshot(DEFAULT_SCREENSHOT_PATH)
+        after = client.screenshot(DEFAULT_SCREENSHOT_PATH, label="after")
         changed = before["sha256"] != after["sha256"]
+        if getattr(client, "recorder", None) is not None:
+            client.recorder.add_check(
+                "screen_changed",
+                changed,
+                "before_sha256=%s after_sha256=%s" % (before["sha256"], after["sha256"]),
+            )
         print(
             "after: sha256=%s bytes=%d\nverify: screen changed=%s before_sha256=%s after_sha256=%s"
             % (
@@ -342,6 +381,24 @@ def command_drag(client, args):
     return run_gesture(client, args, command)
 
 
+def command_text(client, args):
+    text = args.text
+    if not text:
+        raise ODebugError("text requires non-empty text")
+    if any(ch in text for ch in ("\r", "\n", "\x00")):
+        raise ODebugError("text must be a single line without CR, LF or NUL")
+    response = client.console("!text " + text)
+    print(response)
+    return 0 if response.strip().startswith("✅") else 1
+
+
+def command_key(client, args):
+    key = require_line_value(args.key, "key")
+    response = client.console("!key " + key)
+    print(response)
+    return 0 if response.strip().startswith("✅") else 1
+
+
 def command_smoke(client, args):
     screen = client.console("!screen")
     hid = client.console("!hid status")
@@ -356,108 +413,259 @@ def command_smoke(client, args):
     }
     for name, ok in checks.items():
         print("smoke: %-22s %s" % (name, "PASS" if ok else "FAIL"))
+    recorder = getattr(client, "recorder", None)
+    if recorder is not None:
+        for name, ok in checks.items():
+            recorder.add_check(name, ok)
+        recorder.set_identity("screen_contract", _first_matching_line(screen, "interactionAllowed="))
+        recorder.set_identity("hid_status", _first_matching_line(hid, "touchscreenService="))
+        recorder.set_identity("daemon_process_running", checks["daemon process"])
     return 0 if all(checks.values()) else 1
 
 
-def build_parser():
-    parser = argparse.ArgumentParser(
-        description="Drive the iPhone through ODebug 4321/4322 (AUTH, screenshots, HID, !get)."
+def command_doctor(client, args):
+    checks = []
+
+    def probe(label, call, tokens):
+        try:
+            text = call()
+        except (ODebugError, OSError) as error:
+            checks.append((label, False, "连接失败：%s" % error, ""))
+            return
+        missing = [token for token in tokens if token not in text]
+        detail = "正常" if not missing else "响应缺少 " + "、".join(missing)
+        checks.append((label, not missing, detail, text))
+
+    probe("4321 插件控制台 !screen", lambda: client.console("!screen"), ["interactionAllowed="])
+    probe(
+        "4321 动态发送者 !hid status",
+        lambda: client.console("!hid status"),
+        ["touchscreenService=", "senderID="],
     )
+    probe("4322 守护进程 !ps odebugd", lambda: client.daemon("!ps odebugd"), ["odebugd"])
+
+    print("OpenDebug 连接检查（只读）")
+    print(
+        "目标：%s  控制台端口：%d  守护端口：%d"
+        % (client.host, client.console_port, client.daemon_port)
+    )
+    for label, ok, detail, _ in checks:
+        print("[%s] %s：%s" % ("通过" if ok else "失败", label, detail))
+    all_ok = all(ok for _, ok, _, _ in checks)
+    print(
+        "结论：%s"
+        % (
+            "连接正常，可以开始操作手机"
+            if all_ok
+            else "存在失败项：请检查端口转发、调试令牌，或确认插件与 odebugd 已启动"
+        )
+    )
+    recorder = getattr(client, "recorder", None)
+    if recorder is not None:
+        for label, ok, detail, _ in checks:
+            recorder.add_check(label, ok, detail)
+        recorder.set_identity("screen_contract", _first_matching_line(checks[0][3], "interactionAllowed="))
+        recorder.set_identity("hid_status", _first_matching_line(checks[1][3], "touchscreenService="))
+        recorder.set_identity("daemon_process_running", "odebugd" in checks[2][3])
+    return 0 if all_ok else 1
+
+
+def _first_matching_line(text, token):
+    lines = [line.strip() for line in (text or "").strip().splitlines() if line.strip()]
+    for line in lines:
+        if token in line:
+            return line
+    return lines[0] if lines else ""
+
+
+class _ChineseArgumentParser(argparse.ArgumentParser):
+    def format_usage(self):
+        text = super().format_usage()
+        if text.startswith("usage: "):
+            return "用法：" + text[len("usage: "):]
+        return text
+
+    def format_help(self):
+        text = super().format_help()
+        if text.startswith("usage: "):
+            return "用法：" + text[len("usage: "):]
+        return text
+
+
+def _localize_parser(parser):
+    parser._positionals.title = "位置参数"
+    parser._optionals.title = "选项"
+    for action in parser._actions:
+        if isinstance(action, argparse._HelpAction):
+            action.help = "显示本帮助并退出"
+    return parser
+
+
+def build_parser():
+    parser = _localize_parser(_ChineseArgumentParser(
+        prog="odebug_mobile.py",
+        description="OpenDebug 电脑端工具：连接越狱手机，截图、点击滑动、读取文件，并导出分组证据。",
+        epilog=(
+            "常用示例（全局选项放在子命令之前）：\n"
+            "  连接检查：python3 tools/odebug_mobile.py --token <令牌> doctor\n"
+            "  截图：    python3 tools/odebug_mobile.py --token <令牌> shot --out before.jpg\n"
+            "  点击：    python3 tools/odebug_mobile.py --token <令牌> tap 180 277 --verify\n"
+            "  证据包：  python3 tools/odebug_mobile.py --token <令牌> --evidence-dir evidence/run1 --evidence-zip evidence/run1.zip doctor\n"
+            "令牌只从 --token 或环境变量 ODEBUG_TOKEN 读取，不会写入证据包、日志或命令记录。"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    ))
     parser.add_argument(
         "--host",
         default=os.environ.get("ODEBUG_HOST", "127.0.0.1"),
-        help="ODebug host (default: ODEBUG_HOST or 127.0.0.1)",
+        help="手机地址（默认读取 ODEBUG_HOST，未设置时为 127.0.0.1）",
     )
-    parser.add_argument("--console-port", type=int, default=4321)
-    parser.add_argument("--daemon-port", type=int, default=4322)
+    parser.add_argument("--console-port", type=int, default=4321, help="插件控制台端口（默认 4321）")
+    parser.add_argument("--daemon-port", type=int, default=4322, help="守护进程端口（默认 4322）")
     parser.add_argument(
         "--token",
         default=os.environ.get("ODEBUG_TOKEN") or os.environ.get("ODEBUG_WIRE_TOKEN", ""),
-        help="debug token (default: ODEBUG_TOKEN / ODEBUG_WIRE_TOKEN)",
+        help="调试令牌（默认读取 ODEBUG_TOKEN，兼容 ODEBUG_WIRE_TOKEN；不要写进命令历史）",
     )
-    parser.add_argument("--timeout", type=float, default=25.0)
+    parser.add_argument("--timeout", type=float, default=25.0, help="单条命令等待秒数（默认 25）")
+    parser.add_argument(
+        "--evidence-dir",
+        help="把截图、日志、身份与结果写入该证据目录（分组保存，自动脱敏）",
+    )
+    parser.add_argument(
+        "--evidence-zip",
+        help="本轮结束后把证据目录打包成 zip 文件（需同时指定 --evidence-dir）",
+    )
     sub = parser.add_subparsers(dest="subcommand", required=True)
 
-    p = sub.add_parser("raw-console", help="send one raw command to SpringBoard 4321")
+    p = sub.add_parser("raw-console", help="向 4321 插件控制台原样发送一条命令")
     p.add_argument("command", nargs=argparse.REMAINDER)
     p.set_defaults(func=command_raw_console)
 
-    p = sub.add_parser("raw-daemon", help="send one raw command to odebugd 4322")
+    p = sub.add_parser("raw-daemon", help="向 4322 守护进程原样发送一条命令")
     p.add_argument("command", nargs=argparse.REMAINDER)
     p.set_defaults(func=command_raw_daemon)
 
-    p = sub.add_parser("open", help="open an app bundleId or URL and verify the foreground app")
-    p.add_argument("target")
-    p.add_argument("wait_ms", nargs="?", type=int, default=3000)
+    p = sub.add_parser("open", help="打开 App 的 bundleId 或 URL，并确认前台结果")
+    p.add_argument("target", help="bundleId 或 URL")
+    p.add_argument("wait_ms", nargs="?", type=int, default=3000, help="等待毫秒数（默认 3000）")
     p.set_defaults(func=command_open)
 
-    p = sub.add_parser("screen", help="read fixed/interface coordinates and interaction gate")
+    p = sub.add_parser("screen", help="读取固定坐标、界面坐标与交互开关状态")
     p.set_defaults(func=command_screen)
 
-    p = sub.add_parser("hid-status", help="read SenderID source and last submitted HID event")
+    p = sub.add_parser("hid-status", help="读取 SenderID 来源与最近一次 HID 事件")
     p.set_defaults(func=command_hid_status)
 
-    p = sub.add_parser("shot", help="take a screenshot, fetch it via 4322, and save locally")
-    p.add_argument("--device-path", default=DEFAULT_SCREENSHOT_PATH)
-    p.add_argument("--out", default="ODebugShot.jpg")
+    p = sub.add_parser("shot", help="截屏，经 4322 取回并保存到电脑")
+    p.add_argument("--device-path", default=DEFAULT_SCREENSHOT_PATH, help="手机上暂存截图的路径")
+    p.add_argument("--out", default="ODebugShot.jpg", help="保存到电脑的路径（默认 ODebugShot.jpg）")
     p.set_defaults(func=command_shot)
 
-    p = sub.add_parser("get", help="read a device regular file via 4322 !get and decode it")
-    p.add_argument("path")
-    p.add_argument("--out")
-    p.add_argument("--max-bytes", type=int, default=1048576)
+    p = sub.add_parser("get", help="经 4322 !get 读取手机上的普通文件并解码保存")
+    p.add_argument("path", help="手机上的文件路径")
+    p.add_argument("--out", help="保存到电脑的路径（默认取文件名）")
+    p.add_argument("--max-bytes", type=int, default=1048576, help="最大字节数（1..4194304）")
     p.set_defaults(func=command_get)
 
-    p = sub.add_parser("tap", help="single-finger tap in fixed screen coordinates")
-    p.add_argument("x", type=float)
-    p.add_argument("y", type=float)
+    p = sub.add_parser("tap", help="在固定屏幕坐标单击")
+    p.add_argument("x", type=float, help="横坐标（点）")
+    p.add_argument("y", type=float, help="纵坐标（点）")
     add_verify_flags(p)
     p.set_defaults(func=command_tap)
 
-    p = sub.add_parser("swipe", help="single-finger swipe in fixed screen coordinates")
-    p.add_argument("x1", type=float)
-    p.add_argument("y1", type=float)
-    p.add_argument("x2", type=float)
-    p.add_argument("y2", type=float)
-    p.add_argument("ms", nargs="?", type=float, default=300)
-    p.add_argument("steps", nargs="?", type=int, default=20)
+    p = sub.add_parser("swipe", help="在固定屏幕坐标单指滑动")
+    p.add_argument("x1", type=float, help="起点横坐标")
+    p.add_argument("y1", type=float, help="起点纵坐标")
+    p.add_argument("x2", type=float, help="终点横坐标")
+    p.add_argument("y2", type=float, help="终点纵坐标")
+    p.add_argument("ms", nargs="?", type=float, default=300, help="滑动耗时毫秒（默认 300）")
+    p.add_argument("steps", nargs="?", type=int, default=20, help="分步数（默认 20）")
     add_verify_flags(p)
     p.set_defaults(func=command_swipe)
 
-    p = sub.add_parser("long", help="single-finger long press")
-    p.add_argument("x", type=float)
-    p.add_argument("y", type=float)
-    p.add_argument("ms", nargs="?", type=float, default=500)
+    p = sub.add_parser("long", help="单指长按")
+    p.add_argument("x", type=float, help="横坐标（点）")
+    p.add_argument("y", type=float, help="纵坐标（点）")
+    p.add_argument("ms", nargs="?", type=float, default=500, help="按住毫秒数（默认 500）")
     add_verify_flags(p)
     p.set_defaults(func=command_long)
 
-    p = sub.add_parser("drag", help="single-finger hold, move, release")
-    p.add_argument("x1", type=float)
-    p.add_argument("y1", type=float)
-    p.add_argument("x2", type=float)
-    p.add_argument("y2", type=float)
-    p.add_argument("hold_ms", nargs="?", type=float, default=500)
-    p.add_argument("move_ms", nargs="?", type=float, default=300)
-    p.add_argument("steps", nargs="?", type=int, default=20)
+    p = sub.add_parser("drag", help="单指按住、移动、松开")
+    p.add_argument("x1", type=float, help="起点横坐标")
+    p.add_argument("y1", type=float, help="起点纵坐标")
+    p.add_argument("x2", type=float, help="终点横坐标")
+    p.add_argument("y2", type=float, help="终点纵坐标")
+    p.add_argument("hold_ms", nargs="?", type=float, default=500, help="按住毫秒数（默认 500）")
+    p.add_argument("move_ms", nargs="?", type=float, default=300, help="移动耗时毫秒（默认 300）")
+    p.add_argument("steps", nargs="?", type=int, default=20, help="分步数（默认 20）")
     add_verify_flags(p)
     p.set_defaults(func=command_drag)
 
-    p = sub.add_parser("smoke", help="read-only 4321/4322 smoke check")
+    p = sub.add_parser("text", help="向当前焦点输入文本（不自动回车，可含空格与中文）")
+    p.add_argument("text", help="要输入的文本；不能含换行或 NUL")
+    p.set_defaults(func=command_text)
+
+    p = sub.add_parser("key", help="发送特殊按键（如 home、enter、delete、volumeUp）")
+    p.add_argument("key", help="按键名，不能含空白")
+    p.set_defaults(func=command_key)
+
+    p = sub.add_parser("doctor", help="只读连接检查：端口、令牌、插件、HID 与守护进程")
+    p.set_defaults(func=command_doctor)
+
+    p = sub.add_parser("smoke", help="只读快速自检（英文输出，兼容旧脚本）")
     p.set_defaults(func=command_smoke)
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            help_by_name = {choice.dest: choice.help for choice in action._choices_actions}
+            for child_name, child in action.choices.items():
+                _localize_parser(child)
+                if child.description is None:
+                    child.description = help_by_name.get(child_name)
     return parser
+
+
+def _finalize_evidence(recorder, args, exit_code, error_text):
+    try:
+        recorder.finalize(exit_code=exit_code, error=error_text)
+        print("证据已保存: %s" % recorder.directory)
+        if args.evidence_zip:
+            archive = recorder.export_zip(args.evidence_zip)
+            print("证据压缩包: %s" % archive)
+    except OSError as error:
+        print("odebug_mobile: 证据写入失败: %s" % error, file=sys.stderr)
 
 
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
+    recorder = None
+    exit_code = 1
+    error_text = None
     try:
+        if args.evidence_zip and not args.evidence_dir:
+            raise ODebugError("--evidence-zip requires --evidence-dir")
+        if args.evidence_dir:
+            recorder = EvidenceRecorder(
+                args.evidence_dir,
+                host=args.host,
+                console_port=args.console_port,
+                daemon_port=args.daemon_port,
+                token=args.token,
+            )
         if not args.token:
             raise ODebugError("debug token is required: pass --token or set ODEBUG_TOKEN")
-        client = MobileClient(args)
-        return args.func(client, args)
+        client = MobileClient(args, recorder=recorder)
+        exit_code = int(args.func(client, args) or 0)
+        return exit_code
     except (ODebugError, OSError, ValueError) as error:
+        error_text = str(error)
+        exit_code = 1
         print("odebug_mobile: %s" % error, file=sys.stderr)
         return 1
+    finally:
+        if recorder is not None:
+            _finalize_evidence(recorder, args, exit_code, error_text)
 
 
 if __name__ == "__main__":

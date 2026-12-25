@@ -1,14 +1,16 @@
+import sys
 import unittest
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "src" / "TANDebugConsole.m"
+sys.path.insert(0, str(Path(__file__).resolve().parent / "support"))
+from console_source import console_source
 
 
 class EvalMainThreadGuardTests(unittest.TestCase):
     def test_eval_rejects_background_uikit_before_invocation(self):
-        source = SOURCE.read_text(encoding="utf-8")
+        source = console_source(ROOT)
 
         self.assertIn(
             "TANDebugConsoleEvalExpressionRequiresMainThread",
@@ -35,7 +37,7 @@ class EvalMainThreadGuardTests(unittest.TestCase):
         self.assertIn("!re ui / !re ivars / !re snapshot", source)
 
     def test_preferences_reads_are_blocked_before_eval(self):
-        source = SOURCE.read_text(encoding="utf-8")
+        source = console_source(ROOT)
         marker = source.index(
             "TANDebugConsoleEvalExpressionRequiresMainThread(NSString"
         )

@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "src" / "TANReverseEvidence.m"
+SOURCE = ROOT / "src" / "plugin" / "TANReverseEvidence.m"
 
 
 class SnapshotLifecycleGuardTests(unittest.TestCase):
@@ -29,7 +29,11 @@ class SnapshotLifecycleGuardTests(unittest.TestCase):
     def test_replica_versions_match(self):
         root = Path(__file__).resolve().parents[1]
         control = (root / "control").read_text(encoding="utf-8")
-        daemon = (root / "src" / "odebugd.m").read_text(encoding="utf-8")
+        sys_path = str(Path(__file__).resolve().parent / "support")
+        import sys as _sys
+        _sys.path.insert(0, sys_path)
+        from daemon_source import daemon_source
+        daemon = daemon_source(root)
         control_version = re.search(r"^Version: (\S+)$", control, re.MULTILINE)
         daemon_version = re.search(r'gVersion = @"([^"\n]+)"', daemon)
         self.assertIsNotNone(control_version)

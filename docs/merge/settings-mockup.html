@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>OpenDebug 设置页预览（浅色 / 深色）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+    background: #E9E9EF;
+    color: #1C1C1E;
+    padding: 36px 24px 60px;
+  }
+  .page-title { text-align: center; font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+  .page-sub { text-align: center; font-size: 13px; color: #6C6C70; margin-bottom: 28px; }
+  .frames { display: flex; gap: 40px; justify-content: center; flex-wrap: wrap; align-items: flex-start; }
+
+  .phone {
+    width: 390px;
+    border-radius: 46px;
+    padding: 14px 0 26px;
+    background: var(--bg);
+    color: var(--text);
+    box-shadow: 0 24px 60px rgba(0,0,0,.22), 0 0 0 8px #1B1B1E, 0 0 0 10px #3A3A3E;
+    overflow: hidden;
+    padding-bottom: 26px;
+  }
+  .phone[data-theme="light"] {
+    --bg: #F2F2F7; --card: #FFFFFF; --text: #000000; --sub: #6C6C70;
+    --sep: #E3E3E8; --blue: #007AFF; --green: #34C759; --orange: #FF9500;
+    --red: #FF3B30; --purple: #5856D6; --teal: #30B0C7; --chev: #C4C4C8;
+    --off: #E9E9EB; --pill-bg: rgba(52,199,89,.14);
+  }
+  .phone[data-theme="dark"] {
+    --bg: #000000; --card: #1C1C1E; --text: #FFFFFF; --sub: #98989F;
+    --sep: #38383A; --blue: #0A84FF; --green: #30D158; --orange: #FF9F0A;
+    --red: #FF453A; --purple: #5E5CE6; --teal: #40C8E0; --chev: #5A5A5E;
+    --off: #39393D; --pill-bg: rgba(48,209,88,.16);
+  }
+
+  .statusbar { display: flex; justify-content: space-between; align-items: center; padding: 2px 26px 6px; font-size: 15px; font-weight: 600; }
+  .statusbar .right { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--text); opacity: .9; }
+  .battery { width: 24px; height: 12px; border: 1.5px solid var(--text); border-radius: 3px; position: relative; opacity: .9; }
+  .battery::after { content: ""; position: absolute; inset: 1.5px; width: 70%; background: var(--text); border-radius: 1px; }
+
+  .nav { padding: 6px 16px 0; color: var(--blue); font-size: 17px; display: flex; align-items: center; }
+  .nav .back::before { content: "‹"; font-size: 24px; line-height: 18px; margin-right: 5px; vertical-align: -2px; }
+
+  .content { padding: 0 16px; }
+  h1 { font-size: 34px; font-weight: 700; letter-spacing: -.3px; margin: 2px 0 14px; }
+
+  .card { background: var(--card); border-radius: 16px; }
+  .hero { padding: 16px; }
+  .hero-top { display: flex; align-items: center; gap: 12px; }
+  .appicon {
+    width: 56px; height: 56px; border-radius: 14px; flex: none;
+    background: linear-gradient(155deg, #4C8DFF 0%, #5856D6 100%);
+    display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 19px; letter-spacing: .5px;
+    box-shadow: 0 4px 12px rgba(76, 141, 255, .35);
+  }
+  .hero-name { font-size: 20px; font-weight: 650; line-height: 24px; }
+  .hero-sub { font-size: 13px; color: var(--sub); margin-top: 3px; }
+  .pill {
+    margin-left: auto; flex: none; background: var(--pill-bg); color: var(--green);
+    font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+  }
+  .pill .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 5px; vertical-align: 1px; }
+  .metrics { display: grid; grid-template-columns: 1fr 1fr 1fr; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--sep); }
+  .metric { text-align: center; }
+  .metric .v { font-size: 16px; font-weight: 600; line-height: 20px; }
+  .metric .k { font-size: 12px; color: var(--sub); margin-top: 2px; }
+
+  .sec { font-size: 13px; color: var(--sub); padding: 22px 16px 7px; font-weight: 500; }
+
+  .group { background: var(--card); border-radius: 14px; overflow: hidden; }
+  .row { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 16px; min-height: 46px; }
+  .row + .row::before { content: ""; position: absolute; left: 57px; right: 0; top: 0; height: 1px; background: var(--sep); }
+  .row.plain + .row.plain::before { left: 16px; }
+  .icon { width: 29px; height: 29px; border-radius: 7px; flex: none; display: grid; place-items: center; color: #fff; }
+  .icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .icon.fill svg { fill: currentColor; stroke: none; }
+  .icon.blue { background: var(--blue); } .icon.green { background: var(--green); }
+  .icon.orange { background: var(--orange); } .icon.purple { background: var(--purple); }
+  .icon.teal { background: var(--teal); } .icon.red { background: var(--red); }
+  .icon.indigo { background: #5E5CE6; } .icon.gray { background: #8E8E93; }
+
+  .txt { flex: 1; min-width: 0; }
+  .t { font-size: 17px; line-height: 22px; color: var(--text); }
+  .s { font-size: 13px; color: var(--sub); margin-top: 1px; line-height: 18px; }
+  .danger .t { color: var(--red); }
+
+  .chev { width: 8px; height: 8px; flex: none; border-right: 2px solid var(--chev); border-bottom: 2px solid var(--chev); transform: rotate(-45deg); margin: 0 3px 0 6px; border-radius: 1px; }
+  .value { font-size: 17px; color: var(--sub); white-space: nowrap; }
+
+  .sw { width: 51px; height: 31px; border-radius: 999px; background: var(--off); position: relative; flex: none; }
+  .sw .knob { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.28); }
+  .sw.on { background: var(--green); }
+  .sw.on .knob { left: 22px; }
+
+  .foot { font-size: 12.5px; color: var(--sub); line-height: 1.5; padding: 8px 16px 0; }
+  .pagefoot { text-align: center; font-size: 12px; color: var(--sub); padding: 26px 0 6px; }
+</style>
+</head>
+<body>
+  <div class="page-title">OpenDebug 设置页改版预览</div>
+  <div class="page-sub">左：浅色模式 · 右：深色模式（静态示意，用于确认信息结构与视觉风格）</div>
+  <div class="frames">
+    <div class="phone" data-theme="light"></div>
+    <div class="phone" data-theme="dark"></div>
+  </div>
+
+<script>
+const ICONS = {
+  eye: '<svg viewBox="0 0 24 24"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.6"/></svg>',
+  hand: '<svg viewBox="0 0 24 24"><path d="M10 11V5.6a1.6 1.6 0 013.2 0V11"/><path d="M13.2 11.4l3.6 1a2 2 0 011.45 2.37l-.8 3.6A3 3 0 0114.55 21h-2.3a3 3 0 01-2.35-1.15L7 16.3l1.2-3.6a1.8 1.8 0 011.8-1.2"/><path d="M10 6.5V11"/></svg>',
+  wrench: '<svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l2.1-2.1a5 5 0 01-6.6 6.6l-5.9 5.9a1.4 1.4 0 01-2-2l5.9-5.9a5 5 0 016.6-6.6l-2.1 2.1z"/></svg>',
+  grid: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>',
+  wifi: '<svg viewBox="0 0 24 24"><path d="M3.5 9.5a12.5 12.5 0 0117 0"/><path d="M6.8 13a7.6 7.6 0 0110.4 0"/><path d="M10 16.3a3 3 0 014 0"/><circle cx="12" cy="19.2" r="1" fill="currentColor" stroke="none"/></svg>',
+  key: '<svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="3.6"/><path d="M11.6 12H21M17.2 12v3.2M20.2 12v2.4"/></svg>',
+  apps: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="12" height="12" rx="2.5"/><path d="M8 20h9.5a2.5 2.5 0 002.5-2.5V8"/></svg>',
+  warn: '<svg viewBox="0 0 24 24"><path d="M12 3.6l9 15.8H3l9-15.8z"/><path d="M12 9.5v4.2"/><circle cx="12" cy="16.6" r=".9" fill="currentColor" stroke="none"/></svg>'
+};
+
+function row({icon, color, title, sub, value, sw, chev, plain, danger}) {
+  const iconHtml = icon ? `<span class="icon ${color}">${ICONS[icon]}</span>` : '';
+  const subHtml = sub ? `<div class="s">${sub}</div>` : '';
+  const valueHtml = value ? `<span class="value">${value}</span>` : '';
+  const swHtml = sw === true ? '<span class="sw on"><span class="knob"></span></span>'
+               : sw === false ? '<span class="sw"><span class="knob"></span></span>' : '';
+  const chevHtml = chev ? '<span class="chev"></span>' : '';
+  return `<div class="row ${plain ? 'plain' : ''} ${danger ? 'danger' : ''}">
+    ${iconHtml}
+    <div class="txt"><div class="t">${title}</div>${subHtml}</div>
+    ${valueHtml}${swHtml}${chevHtml}
+  </div>`;
+}
+
+const html = `
+  <div class="statusbar">
+    <span>9:41</span>
+    <span class="right"><span>5G</span><span>▂▄▆</span><span class="battery"></span></span>
+  </div>
+  <div class="nav"><span class="back">设置</span></div>
+  <div class="content">
+    <h1>OpenDebug</h1>
+
+    <div class="card hero">
+      <div class="hero-top">
+        <div class="appicon">OD</div>
+        <div>
+          <div class="hero-name">OpenDebug</div>
+          <div class="hero-sub">动态调试 · 操控手机</div>
+        </div>
+        <span class="pill"><span class="dot"></span>运行中</span>
+      </div>
+      <div class="metrics">
+        <div class="metric"><div class="v">41 / 46</div><div class="k">可用功能</div></div>
+        <div class="metric"><div class="v">已加载</div><div class="k">手机操作员</div></div>
+        <div class="metric"><div class="v">本机</div><div class="k">连接方式</div></div>
+      </div>
+    </div>
+
+    <div class="sec">AI 与电脑工具</div>
+    <div class="group">
+      ${row({icon:'eye', color:'blue', title:'查看手机', sub:'截图、界面元素、设备与应用信息', sw:true})}
+      ${row({icon:'hand', color:'green', title:'操作手机', sub:'点击、滑动、输入、打开或关闭 App', sw:true})}
+      ${row({icon:'wrench', color:'orange', title:'系统管理', sub:'文件读写、安装卸载、命令执行', sw:false})}
+    </div>
+    <div class="foot">控制 AI 与电脑工具可以做什么；你在控制台里手动输入的命令不受影响。</div>
+
+    <div class="sec">功能</div>
+    <div class="group">
+      ${row({icon:'grid', color:'purple', title:'全部功能', value:'41 项可用', chev:true})}
+    </div>
+
+    <div class="sec">连接与调试</div>
+    <div class="group">
+      ${row({icon:'wifi', color:'blue', title:'WLAN 直连', sub:'仅可信网络使用', sw:false})}
+      ${row({icon:'key', color:'orange', title:'调试令牌', sub:'已设置 · 沿用当前值', chev:true})}
+      ${row({icon:'apps', color:'indigo', title:'调试目标应用', sub:'已选 3 个应用', chev:true})}
+    </div>
+
+    <div class="sec">安全与恢复</div>
+    <div class="group">
+      ${row({icon:'warn', color:'red', title:'进入安全模式', sub:'暂停全部插件注入，可随时恢复', chev:true, danger:true})}
+    </div>
+
+    <div class="sec">帮助</div>
+    <div class="group">
+      ${row({title:'使用说明', chev:true, plain:true})}
+      ${row({title:'关于 OpenDebug', chev:true, plain:true})}
+    </div>
+
+    <div class="pagefoot">OpenDebug 1.0.203 · 越狱插件</div>
+  </div>
+`;
+
+document.querySelectorAll('.phone').forEach(p => { p.innerHTML = html; });
+</script>
+</body>
+</html>

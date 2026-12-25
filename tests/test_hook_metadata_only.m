@@ -10,8 +10,8 @@
 #import <pthread.h>
 #import <dispatch/dispatch.h>
 #import <unistd.h>
-#import "../src/TANReverseEvidence.h"
-#import "../src/TANHookConsole.h"
+#import "../src/plugin/TANReverseEvidence.h"
+#import "../src/plugin/TANHookConsole.h"
 static unsigned writes;
 static char lastHookLine[2048];
 static char previousHookLine[2048];
@@ -29,7 +29,7 @@ static int fixture_close(int fd) { return 0; }
 #define write fixture_write
 #define close fixture_close
 #ifndef TAN_HOOK_IMPLEMENTATION
-#define TAN_HOOK_IMPLEMENTATION "../src/TANHookConsole.m"
+#define TAN_HOOK_IMPLEMENTATION "../src/plugin/TANHookConsole.m"
 #endif
 #define TAN_HOOK_METADATA_FIXTURE 1
 #import TAN_HOOK_IMPLEMENTATION

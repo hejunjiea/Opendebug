@@ -246,6 +246,8 @@ AUTH <令牌> <命令>
 | `!swipe x1 y1 x2 y2 [ms] [steps]` | 单指滑动；默认 300ms / 20 步，ms 范围 1..30000，steps 范围 1..500 |
 | `!long x y [ms]` | 单指长按；默认 500ms，范围 1..30000 |
 | `!drag x1 y1 x2 y2 [holdMs] [moveMs] [steps]` | 按住后拖拽；默认按住 500ms / 移动 300ms / 20 步；hold、move 范围 0..30000，steps 范围 2..500 |
+| `!text <文本>` | 向当前焦点输入文本，经统一路由调用 `input_text` 能力（64 字符分块）；`!type` 为别名；不自动回车，文本须单行 |
+| `!key <按键名>` | 发送特殊按键，经统一路由调用 `press_key` 能力（如 `home`、`enter`、`delete`、`volumeUp`） |
 | `!safe on` | **进入安全模式（禁用全部插件）**：写标记 `<jbroot>/var/mobile/.eksafemode` + respring（只清 SpringBoard） |
 | `!safe on all` | 写标记 + `jbctl reboot_userspace`：**所有进程**都不再注入 tweak（约 30-60 秒，会杀光 App） |
 | `!safe off` | 先删掉安全模式标记，再强制结束 SpringBoard（退出安全模式） |
@@ -484,9 +486,33 @@ python3 tools/odebug_mobile.py get /tmp/ODebugShot.jpg --out after.jpg
 | `shot [--out 文件]` | 截图→4322 `!get`→base64 解码保存 | `shot --out before.jpg` |
 | `get <设备路径> [--out 文件] [--max-bytes N]` | 取回普通文件 | `get /tmp/a.txt --out a.txt` |
 | `tap/swipe/long/drag ... [--verify]` | 发送 HID 手势；`--verify` 比较前后截图 SHA-256 | `tap 180 277 --verify` |
+| `text <文本>` | 4321 `!text`：向当前焦点输入文本（不自动回车，可含空格与中文，不能含换行） | `text "你好 world"` |
+| `key <按键名>` | 4321 `!key`：发送特殊按键（按键名不能含空白） | `key enter` |
+| `doctor` | 只读连接检查：4321 `!screen`、`!hid status` 与 4322 `!ps odebugd`，输出中文通过/失败结论 | `doctor` |
 | `smoke` | 只读检查 4321 `!screen`、`!hid status`、4322 `!ps odebugd` | `smoke` |
 
 `--verify` 遇到非 `OK: HID 事件已提交` 的响应会跳过对比并返回非零；截图字节变化不是语义变化的证明。客户端不会自动删除设备上的 `/tmp/ODebugShot.jpg`：roothide 下 4322 `!run` 子进程的 `/tmp` 是 jbroot 的 `/tmp`，删不到 4321 写到根文件系统的截图；该截图位于易失目录，设备下次重启后自动清除。
+
+**中文帮助与连接检查**：`python3 tools/odebug_mobile.py --help`、`python3 tools/odebug_mobile.py doctor --help` 等输出均为中文；子命令名称与 `--verify`、`before:`/`after:`/`verify: screen changed=` 等输出格式保持不变，旧脚本可以继续解析。
+
+```bash
+# 1) 只读检查：端口转发、令牌、插件、HID 与守护进程是否就绪
+python3 tools/odebug_mobile.py --token <令牌> doctor
+# 2) 先截一张图，再点击并对比前后画面
+python3 tools/odebug_mobile.py --token <令牌> shot --out before.jpg
+python3 tools/odebug_mobile.py --token <令牌> tap 180 277 --verify
+```
+
+**分组证据导出**：全局选项 `--evidence-dir <目录>` 会把本轮操作写入固定分组；`--evidence-zip <文件.zip>` 在本轮结束时再打包成单个压缩包（需同时给出 `--evidence-dir`）：
+
+| 分组 | 位置 | 内容 |
+|------|------|------|
+| 身份 | `manifest.json` 的 `groups.identity` | 目标主机、4321/4322 端口、`!screen` 契约行、`!hid status` 行、守护进程是否在线 |
+| 结果 | `results/results.json`、`results/commands.jsonl` | 退出码、每条命令的通道/耗时/是否成功、`doctor`/`smoke`/`--verify` 的检查项 |
+| 日志 | `logs/console.log`、`logs/daemon.log` | 经脱敏的 4321/4322 命令与响应记录 |
+| 截图 | `screenshots/NNN-<标签>.jpg` | `shot` 截图，以及 `--verify` 的 `before`/`after` 两张截图与 SHA-256 |
+
+证据目录与压缩包只使用 Python 标准库写入；令牌只从 `--token` 或 `ODEBUG_TOKEN` 读取，`AUTH <令牌>` 前缀与独立的令牌串在写入前统一替换为 `***`，`manifest.json` 中 `token_included` 恒为 `false`。不要把令牌本身写进命令历史、脚本或证据目录里的自定义文件名。`doctor` 为只读命令，不会点击、注入或修改手机状态。
 
 ### 6. 查看任意 App 的视图树 / 最上层控制器（跨进程）
 

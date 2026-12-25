@@ -1,7 +1,7 @@
 #import <UIKit/UIKit.h>
 #import <float.h>
 #define TAN_VCDUMP_TESTING 1
-#import "../src/TANDebugVCDump.m"
+#import "../src/plugin/TANDebugVCDump.m"
 @implementation UIResponder
 @end
 @implementation UIView

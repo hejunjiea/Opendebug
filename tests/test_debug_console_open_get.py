@@ -1,14 +1,18 @@
 from pathlib import Path
+import sys
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent / "support"))
+from console_source import console_source
+from daemon_source import daemon_source
 
 
 class DebugConsoleOpenGetTests(unittest.TestCase):
     def setUp(self):
-        self.console = (ROOT / "src" / "TANDebugConsole.m").read_text(encoding="utf-8")
-        self.daemon = (ROOT / "src" / "odebugd.m").read_text(encoding="utf-8")
+        self.console = console_source(ROOT)
+        self.daemon = daemon_source(ROOT)
         self.readme = (ROOT / "README.md").read_text(encoding="utf-8")
 
     def source_block(self, source, start, end):
@@ -43,7 +47,7 @@ class DebugConsoleOpenGetTests(unittest.TestCase):
         self.assert_contains("!open", self.readme)
 
     def test_get_is_bounded_regular_file_base64_reader(self):
-        body = self.source_block(self.daemon, "static NSString *cmdGetBase64", "static NSString *cmdDpkgInstall")
+        body = self.source_block(self.daemon, "NSString *cmdGetBase64", "NSString *cmdDpkgInstall")
         for token in (
             "4 * 1024 * 1024",
             "stat(path.fileSystemRepresentation, &st)",
@@ -66,7 +70,7 @@ class DebugConsoleOpenGetTests(unittest.TestCase):
                 key, value = line.split(":", 1)
                 fields[key.strip()] = value.strip()
         self.assertEqual(fields["Version"], "1.0.203")
-        self.assert_contains('static NSString *gVersion = @"1.0.203";', self.daemon)
+        self.assert_contains('NSString *gVersion = @"1.0.203";', self.daemon)
         self.assertLessEqual(len(fields["Changelog"]), 1000)
         self.assertFalse(any(bad in fields["Changelog"] for bad in ("｜", "—", "×")))
         self.assertTrue(fields["Changelog"].startswith("1.0.203:"))

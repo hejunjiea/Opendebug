@@ -7,20 +7,22 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "src" / "odebugd.m"
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent / "support"))
+from daemon_source import daemon_source
 
 
 class ODebugUploadMemoryTests(unittest.TestCase):
     def setUp(self):
-        self.source = SOURCE.read_text(encoding="utf-8")
+        self.source = daemon_source(ROOT)
 
     def test_readonly_helper_pools_release_temporary_objects_on_return(self):
         def extract(name):
             start = self.source.index(name)
             return self.source[start:self.source.index("\n}\n", start) + 2]
 
-        logging = extract("static void applog(NSString *fmt, ...)")
-        marker = extract("static BOOL odbgSafeModeActive(void)")
+        logging = extract("void applog(NSString *fmt, ...)")
+        marker = extract("BOOL odbgSafeModeActive(void)")
         provider = r'''#import <Foundation/Foundation.h>
 NSUInteger made=0, disposed=0;
 @interface Canary : NSObject @end
@@ -112,8 +114,8 @@ int main(void) { @autoreleasepool {
                 "print system/com.tanyou.odebugd"])
 
     def test_client_loop_drains_autorelease_temporaries_per_command(self):
-        start = self.source.index("static void clientLoop(int fd)")
-        end = self.source.index("static void *clientThread", start)
+        start = self.source.index("void clientLoop(int fd)")
+        end = self.source.index("void *clientThread", start)
         loop = self.source[start:end]
         self.assertIn("@autoreleasepool {", loop)
         self.assertLess(
@@ -135,15 +137,15 @@ int main(void) { @autoreleasepool {
         self.assertNotIn("stringFromFile(gLogPath, 512 * 1024)", self.source)
 
     def test_string_from_file_does_not_load_an_unbounded_file(self):
-        start = self.source.index("static NSString *stringFromFile")
-        end = self.source.index("static NSString *tailFileFromEnd", start)
+        start = self.source.index("NSString *stringFromFile")
+        end = self.source.index("NSString *tailFileFromEnd", start)
         helper = self.source[start:end]
         self.assertNotIn("dataWithContentsOfFile", helper)
         self.assertIn("readDataOfLength:cap", helper)
         self.assertIn("closeFile", helper)
 
     def test_footprint_executes_success_failure_short_counts_and_cleanup(self):
-        start = self.source.index("static void odbgLogFootprint(const char *tag)")
+        start = self.source.index("void odbgLogFootprint(const char *tag)")
         end = self.source.index("\n}\n", start) + 2
         helper = self.source[start:end]
         code = r'''#import <Foundation/Foundation.h>
@@ -204,7 +206,7 @@ int main(void) { @autoreleasepool {
             subprocess.run([str(binary)],check=True)
 
     def test_footprint_logs_self_vm_info_and_unavailable_failures(self):
-        start = self.source.index("static void odbgLogFootprint(const char *tag)")
+        start = self.source.index("void odbgLogFootprint(const char *tag)")
         end = self.source.index("\n}\n", start) + 2
         helper = self.source[start:end]
         self.assertIn("mach_task_self()", helper)
