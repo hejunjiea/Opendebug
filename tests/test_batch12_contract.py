@@ -210,7 +210,8 @@ class Batch12ContractTests(unittest.TestCase):
         self.assertIn("已实现待验证", ledger)
         self.assertIn("243", ledger)
         progress = read("docs/merge/04-progress.md")
-        self.assertTrue(progress.startswith("# 执行进度\n\n## 15 真机验收续"))
+        self.assertTrue(progress.startswith("# 执行进度\n\n## 16 真机验收续"))
+        self.assertIn("\n## 15 真机验收续", progress)
         self.assertIn("\n## 14 真机验收续", progress)
         self.assertIn("\n## 12 运行日志查看、导出与受管清理", progress)
         for token in ("ODLogExport", "ODSettingsLogClient", "ODSettingsLogsController", "未连接手机"):

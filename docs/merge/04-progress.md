@@ -1,5 +1,11 @@
 # 执行进度
 
+## 16 真机验收续：实际回滚故障、恢复最终候选（2026-12-26）
+
+- **实际回滚暴露未通过项**：最终候选与备份回滚包已先暂存到设备并核对 MD5；经认证 daemon `!dpkg` 安装回滚包后控制台失联，4322/8090 拒绝连接，旧插件命令转发不可用，等待后 daemon 仍不存在。SpringBoard 自然重建载入旧插件；确认旧插件只有本地只读及触摸/截图等能力。没有把这次操作记成安全回滚通过。
+- **恢复最终候选**：用本地截图、触摸和 Filza URL 在设备定位准确的最终 `.deb`，Filza root 终端 `dpkg -i` 安装成功；odebugd 89707 重启，4321/4322/8090 恢复监听。首次状态读取仍失败、MCP remote=0，说明旧 SpringBoard 插件未更新；经一次 `!safe respring` 后 SpringBoard 89833，`status.read ok=true`、98 内部能力、operator_loaded、v1.0.203、age0.93 秒；认证 health ok、46=14+32、doctor 三项通过，截图显示正常主屏幕。
+- **后续**：修回滚包的后处理/兼容性并重新实际验证自动恢复；继续深浅色、其他字号、VoiceOver、配置写入、安全模式及全工具矩阵。恢复不改源码或默认令牌；证据脱敏记录，原始截图与现场抓取仅保留忽略目录。
+
 ## 15 真机验收续：三语界面与语言恢复（2026-12-26，英文/繁体/简中已实机查看，矩阵继续）
 
 - **发现与修复**：实际切到 English 后，根页英文副标题、`Available Features` 以及开关/链接说明发生截断。`ODSettingsCells.m` 为状态副标题及三列 caption 启用宽度自适应；开关与链接两行说明区 32→42 点，行高分别 66/64→76 点。`Settings/Resources/en.lproj/Localizable.strings` 将副标题精简为 `Debugging & phone control`、WLAN 说明精简为 `LAN ports 4321/4322/8090; token required`。只改英文显示，不动权限、默认令牌、协议或中文文案。
