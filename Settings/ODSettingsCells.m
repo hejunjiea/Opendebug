@@ -111,6 +111,10 @@ static UIColor *ODSettingsStateColor(ODSettingsCapabilityState state) {
         _subtitleLabel = [[UILabel alloc] initWithFrame:CGRectZero];
         _subtitleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
         _subtitleLabel.textColor = [UIColor secondaryLabelColor];
+        // Keep the full localized tagline visible beside the status pill.
+        // English is wider than Chinese and can otherwise end in an ellipsis.
+        _subtitleLabel.adjustsFontSizeToFitWidth = YES;
+        _subtitleLabel.minimumScaleFactor = 0.8;
         [self.contentView addSubview:_subtitleLabel];
 
         _statusPill = [[ODSettingsPillLabel alloc] initWithFrame:CGRectZero];
@@ -133,6 +137,10 @@ static UIColor *ODSettingsStateColor(ODSettingsCapabilityState state) {
             caption.font = [UIFont preferredFontForTextStyle:UIFontTextStyleCaption1];
             caption.textColor = [UIColor secondaryLabelColor];
             caption.textAlignment = NSTextAlignmentCenter;
+            // Captions have only one narrow column each. Fit localized words
+            // such as "Available Features" instead of clipping them.
+            caption.adjustsFontSizeToFitWidth = YES;
+            caption.minimumScaleFactor = 0.7;
             [self.contentView addSubview:caption];
             [captions addObject:caption];
         }
@@ -296,8 +304,11 @@ static UIColor *ODSettingsStateColor(ODSettingsCapabilityState state) {
         self.odTitleLabel.frame = CGRectMake(57.0, (height - 22.0) / 2.0, textWidth, 22.0);
         self.odSubtitleLabel.frame = CGRectZero;
     } else {
+        // Localized explanations can span two lines. Leave enough height for
+        // both lines at the default Dynamic Type size; the old 32-point frame
+        // fit only one and ended longer English descriptions in an ellipsis.
         self.odTitleLabel.frame = CGRectMake(57.0, 9.0, textWidth, 22.0);
-        self.odSubtitleLabel.frame = CGRectMake(57.0, 31.0, textWidth, 32.0);
+        self.odSubtitleLabel.frame = CGRectMake(57.0, 31.0, textWidth, 42.0);
     }
 }
 
@@ -404,7 +415,7 @@ static UIColor *ODSettingsStateColor(ODSettingsCapabilityState state) {
         self.odSubtitleLabel.frame = CGRectZero;
     } else {
         self.odTitleLabel.frame = CGRectMake(57.0, 9.0, textWidth, 22.0);
-        self.odSubtitleLabel.frame = CGRectMake(57.0, 31.0, textWidth, 32.0);
+        self.odSubtitleLabel.frame = CGRectMake(57.0, 31.0, textWidth, 42.0);
     }
 }
 

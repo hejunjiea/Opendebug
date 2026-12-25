@@ -15,7 +15,7 @@
 "MCP 服务" = "MCP Service";
 "AI 连接手机的开关与监听端口" = "MCP connection switch and listening port";
 "WLAN 直连" = "Allow WLAN";
-"4321/4322/8090 监听局域网，访问都需要令牌" = "Listen on the LAN via 4321/4322/8090; every request requires a token";
+"4321/4322/8090 监听局域网，访问都需要令牌" = "LAN ports 4321/4322/8090; token required";
 "调试令牌" = "Debug Token";
 "修改后按现有流程生效" = "Changes take effect through the existing restart flow";
 "调试目标应用" = "Debug Target Apps";
@@ -162,7 +162,7 @@
 "未设置" = "Not Set";
 "仅系统 App" = "System Apps Only";
 "%lu 个 App" = "%lu Apps";
-"动态调试 · 操控手机" = "Dynamic debugging · Phone control";
+"动态调试 · 操控手机" = "Debugging & phone control";
 "可用功能" = "Available Features";
 "手机操作员" = "Phone Operator";
 "连接方式" = "Connection";

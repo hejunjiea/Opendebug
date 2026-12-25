@@ -20,7 +20,7 @@ class Batch13ContractTests(unittest.TestCase):
         start = self.root.index("- (PSSpecifier *)od_linkSpecifierWithTitle:")
         end = self.root.index("- (void)tableView:", start)
         link = self.root[start:end]
-        self.assertIn("ODSettingsCellSpecifier([ODSettingsLinkCell class], title, 64.0)", link)
+        self.assertIn("ODSettingsCellSpecifier([ODSettingsLinkCell class], title, 76.0)", link)
         self.assertIn("spec.target = self;", link)
         self.assertIn("spec.cellType = PSLinkCell;", link)
         self.assertIn("spec.detailControllerClass = detailClass;", link)
@@ -54,6 +54,28 @@ class Batch13ContractTests(unittest.TestCase):
         self.assertLess(refresh.index("self.chevronView.hidden = !disclosure;"),
                         refresh.index("self.accessoryType = UITableViewCellAccessoryNone;"))
         self.assertIn('[UIImage systemImageNamed:@"chevron.right"]', cell)
+
+    def test_localized_header_and_two_line_rows_are_not_single_line_truncated(self):
+        # English labels are wider than the original Chinese labels. The header
+        # tagline and three narrow captions must shrink to show complete words.
+        header = self.cells[self.cells.index("@implementation ODSettingsStatusCell"):
+                            self.cells.index("@implementation ODSettingsSwitchCell")]
+        for token in (
+            "_subtitleLabel.adjustsFontSizeToFitWidth = YES;",
+            "_subtitleLabel.minimumScaleFactor = 0.8;",
+            "caption.adjustsFontSizeToFitWidth = YES;",
+            "caption.minimumScaleFactor = 0.7;",
+        ):
+            self.assertIn(token, header)
+        # Switch and link explanations may wrap to two lines in English.
+        # Both cells reserve 42 points and the specifiers give them a 76-point row.
+        self.assertGreaterEqual(self.cells.count(
+            "self.odSubtitleLabel.frame = CGRectMake(57.0, 31.0, textWidth, 42.0);"), 2)
+        self.assertIn("ODSettingsCellSpecifier([ODSettingsSwitchCell class], key, 76.0)", self.root)
+        self.assertIn("ODSettingsCellSpecifier([ODSettingsLinkCell class], title, 76.0)", self.root)
+        strings = read("Settings/Resources/en.lproj/Localizable.strings")
+        self.assertIn('"动态调试 · 操控手机" = "Debugging & phone control";', strings)
+        self.assertIn('"4321/4322/8090 监听局域网，访问都需要令牌" = "LAN ports 4321/4322/8090; token required";', strings)
 
     def test_all_links_named_by_root_still_expose_a_detail_class(self):
         calls = self.root.count("od_linkSpecifierWithTitle:")

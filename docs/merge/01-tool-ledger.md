@@ -138,3 +138,9 @@
 - 后续在最终候选真机实测 MCP 8090：无认证 401、认证健康检查 200、`ping`/`initialize`/`tools/list` 与 46 项 object schema 正常；经 `tools/call` 完成屏幕信息、前台 App、设备信息、剪贴板、截图五个只读调用，并经 `tap_screen` 实际退出 OpenDebug 设置根页返回插件列表。其余旧内部调用点、全部工具与写入/重启矩阵未由此扩展为已验。
 - `ODSettingsLogClient` 扩展带认证、请求 ID 与结构校验的只读快照请求；设置根页和能力页后台查询、主线程应用，generation 丢弃过期回调，沿用三档权限映射。实机根页显示运行中、40/46 可用、手机操作员已加载；等待超过 15 秒再进入仍正确，能力分组显示 14/14 可用。设备内环发布的 98 个唯一能力不等于设置页 46 项目录，不混用口径。
 - 最终真机候选 22,152,628 字节，SHA-256 `032d6a0adf3b58ddabbc5743e9864550382d185d7554a7ca32b9bfb636071f47`。全量离线回归和最终交付范围以 `04-progress.md`、`13-device-acceptance.md` 为准；不提交原始日志、令牌、备份、构建产物或 baseline。
+
+## 12. 批次15 说明：英文真机适配（2026-12-26，英文与简中已验、矩阵继续）
+
+- 实际将系统首选语言临时设为 English 后，确认自定义状态卡英文副标题与指标 caption 截断，开关/链接两行说明区仅在字号较大时显示一行。`ODSettingsCells.m` 为单行状态副标题、三列指标说明启用 `adjustsFontSizeToFitWidth`，保留可读最小比例；开关和链接的两行说明区32→42点，`ODSettingsRootController.m` 两类本地化行高66/64→76点。英文副标题和WLAN说明改成完整且更紧凑的译文，未改中文或控制合同。
+- `tests/test_batch13_contract.py` 同步锁住两行布局、适配属性及这两条英文文案。全量 `./test.sh` exit0：Python **397**、30 shell；最终候选 22,151,908 字节，SHA-256 `7dc5d201a7fe9482392e504fd49c515d70a80864ffde51c31bdc408927984af1`，MD5 `a0bdb942c4089107be8efefc6bc2e6be`，已装真机；仅重开 Preferences 后英文根页上下两屏与实时 Runtime Logs 完整显示。通过设置恢复简体为唯一首选并重新打开 OpenDebug，状态运行中、40/46、已加载、WLAN，odebugd87435仍存活且状态持续刷新。
+- 真机证据只留本机忽略目录；繁体界面、其他字号/深浅色/VoiceOver/配置与全工具矩阵仍未验收，不把本轮英文抽样外推为全矩阵完成。

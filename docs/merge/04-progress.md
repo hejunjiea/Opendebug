@@ -1,5 +1,11 @@
 # 执行进度
 
+## 15 真机验收续：英文界面完整显示与语言恢复（2026-12-26，真机已验，矩阵继续）
+
+- **发现与修复**：实际切到 English 后，根页英文副标题、`Available Features` 以及开关/链接说明发生截断。`ODSettingsCells.m` 为状态副标题及三列 caption 启用宽度自适应；开关与链接两行说明区 32→42 点，行高分别 66/64→76 点。`Settings/Resources/en.lproj/Localizable.strings` 将副标题精简为 `Debugging & phone control`、WLAN 说明精简为 `LAN ports 4321/4322/8090; token required`。只改英文显示，不动权限、默认令牌、协议或中文文案。
+- **最终设备实测**：候选 SHA-256 `7dc5d201a7fe9482392e504fd49c515d70a80864ffde51c31bdc408927984af1`、22,151,908 字节，已装；仅结束/重开 Preferences 进程加载新 bundle。英文上下屏所有根页标题、指标、说明完整，无省略号；打开真实 `Runtime Logs` 页见 `Export`、实时报告正文和 `Clear Logs`。恢复简体中文为唯一首选后再次打开设置，运行中、40/46、已加载、WLAN 显示与较大行距均正常；odebugd 87435、SpringBoard 87823、Preferences 88055 存活，`status.read ok=true`。原始图存于忽略的 `acceptance/language/`，不入库。
+- **回归与余项**：`test_batch13_contract.py` 6 项定向及全量 `./test.sh` exit0（Python **397**、30 shell）。繁体真机、其他字号/深浅色/VoiceOver/配置与全工具矩阵仍待验；本次不宣告目标全部完成。
+
 ## 14 真机验收续：修复运行状态发布、分帧与设置页刷新（2026-12-26，真机链路已验，矩阵继续）
 
 状态：继续批次13真机验收时，守护日志反复报告“内部响应缺少结束标记”，设置根页此前长期显示“0/46 可用／未知操作员”。已定位并修复跨进程状态发布与分帧问题，最终包重新安装并在真实设备上验证；日志、导航、旧实验备份保持有效，不宣告所有工具或外观已验完。

@@ -99,15 +99,24 @@
 - 又经 MCP `tap_screen` 传入 `(62,78)`，返回 `Tapped at (62.0, 78.0)`，随后 MCP `screenshot` 返回新的 430×932 JPEG（71,837 字节）；人工查看新图，前台从 OpenDebug 设置根页返回“插件”列表，证明远控点击经路由器到设备界面确实生效，不只是返回成功文案。结束时 odebugd 86575 仍存活。原始响应和两张截图仅保存在忽略的本机验收目录。
 - 本轮证明的是默认配置下的健康检查、鉴权、协议握手、46 项目录、五类只读调用及一个真实远程点击；未逐一调用全部 46 项，也未执行写配置、改端口、重启或安全模式恢复。
 
+### 英文真机外观与修复（2026-12-26）
+
+- 在系统设置中临时加入 English 并设为首选语言，实际打开重新签入的 OpenDebug 根页、运行日志页和能力页。首次截图确认一个真实布局缺陷：英文状态副标题被截成 `Dynamic debugging · P...`，`Available Features` 被截成 `Available Feat...`；开关和链接说明虽设置两行标签，32 点标签高度在一次真机字号下只显示一行并以省略号结尾。
+- 修复 `ODSettingsCells.m`：状态副标题与三列指标说明启用宽度自适应；开关/链接的两行说明区增为 42 点。`ODSettingsRootController.m` 将两类行高从 66/64 点增为 76 点。英文标题改为较紧凑的 `Debugging & phone control`，WLAN 直连说明改为 `LAN ports 4321/4322/8090; token required`，避免以缩得难读来代替完整本地化句子。中文标题、功能说明、开关值及协议没有改动。
+- 最终候选重新装到设备，经 MCP 仅结束并重开 Preferences 进程加载新 bundle，未为此次重签手动重启 SpringBoard。英文根页上下两屏人工查看：`Debugging & phone control`、`Available Features`、`Phone Operator`、`Connection` 均完整；`View Phone`、`Control Phone`、`System Management`、`All Features`、`MCP Service`、`Allow WLAN`、`Debug Token`、`Debug Target Apps`、`Safe Mode`、`Help` 的英文说明完整显示，无省略号。真实英文运行日志页显示 `Runtime Logs`、`Export`、`Clear Logs`、实时 `OpenDebug log export` 报告与 `odebugd.log`/`odebugd.out`/`odebugd.err` 分节。
+- 验收后通过系统设置重新排序简体中文为唯一首选语言，删除临时 English，系统确认后重新加载；截图为繁体/简体都正常显示的纯简体中文列表，只有“简体中文”，没有添加语言以外的系统配置变化。随后 MCP 重开 Preferences 并以原简体中文打开 OpenDebug，状态仍为绿色“运行中”、40/46 可用、已加载、WLAN；加高后的行距无重叠，新增两行说明正常。最终观测 odebugd PID 87435、SpringBoard 87823、Preferences 88055；`status.read ok=true`、98 项能力、年龄约 3 秒。
+- 繁体中文真机界面本轮仍未覆盖；字体更大档、VoiceOver、浅色和其他配置矩阵亦未由此项推定通过。原始截图与安装输出仅保存在忽略的本机验收目录。
+
 ## 离线验证
 
-- `python3 -m unittest tests.test_batch13_contract tests.test_batch12_contract tests.test_batch11_contract tests.test_batch7_contract`：29 项通过。
+- `python3 -m unittest tests.test_batch13_contract tests.test_batch12_contract tests.test_batch11_contract tests.test_batch7_contract` 已通过；英文适配在批次13合同新增布局与完整短译文断言，定向 `test_batch13_contract` 6 项通过。
 - 导航阶段全量 `./test.sh`：Python 391 项、30 个主机 shell 脚本通过。运行状态修复新增 `tests/test_status_pipeline_contract.py` 5 项、`tests/test_byte_line_buffer.m/.sh` 原始字节分帧测试、Settings 回环客户端快照响应用例；最终一组源码与测试（含更新的回归合同）实跑 `./test.sh` exit 0：Python **396** 项与 30 个主机 shell 脚本通过。之后只同步文档与验收记录，不改写真机候选；提交前再次运行文档合同和全量复核。
 - `SKIP_TESTS=1 ./build.sh`：exit 0，arm64 + arm64e 双架构完成；最终实际包内容与校验值见上表。
+- 英文适配后最终候选：22,151,908 字节，SHA-256 `7dc5d201a7fe9482392e504fd49c515d70a80864ffde51c31bdc408927984af1`，MD5 `a0bdb942c4089107be8efefc6bc2e6be`；全量 `./test.sh` exit 0，Python **397** 项、30 个主机 shell 脚本通过。
 
 ## 尚未完成的验收
 
-- 英文与繁体中文的真机界面、系统语言／地区切换、深浅色、动态字体、增大字体长文、VoiceOver、iPad popover 尚未完整验收。
+- 繁体中文真机界面、深浅色、动态字体、增大字体长文、VoiceOver、iPad popover 尚未完整验收；英文与简体中文根页、英文日志页已实机查看，系统语言已恢复。
 - Token 编辑、MCP 开关/端口写入与重启后监听结果、调试目标 App 注入清单修改、安全模式启用恢复、WLAN 鉴权正反例、其他系统的深浅色外观未完成；MCP 默认 8090 的上述已测子集不等同于这些配置场景。
 - 46 项能力逐项实机验证、全量调试/系统管理工具、崩溃/证据导出、大文件传输与 OCR 等没有在本轮全量验收；已验的是状态快照、三态聚合、根页/能力列表显示，以及 MCP 目录、五类只读调用和一个远程点击，不用聚合或抽样成功替代逐项工具调用。
 - 未实际回滚设备至原始备份来验证恢复流程；仅生成了回滚包并核验。最终决定保留已安装并运行的新版本。

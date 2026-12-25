@@ -121,7 +121,9 @@ static PSSpecifier *ODSettingsGroup(NSString *name, NSString *footer) {
                                          key:(NSString *)key
                                 defaultValue:(BOOL)defaultValue
                                    destructive:(BOOL)destructive {
-    PSSpecifier *spec = ODSettingsCellSpecifier([ODSettingsSwitchCell class], key, 66.0);
+    // Two-line localized subtitles need 42 points of label height below the
+    // title. Keep the row tall enough so English descriptions are not clipped.
+    PSSpecifier *spec = ODSettingsCellSpecifier([ODSettingsSwitchCell class], key, 76.0);
     [spec setProperty:title forKey:@"odTitle"];
     [spec setProperty:subtitle forKey:@"odSubtitle"];
     [spec setProperty:icon forKey:@"odIcon"];
@@ -143,7 +145,8 @@ static PSSpecifier *ODSettingsGroup(NSString *name, NSString *footer) {
                                      color:(UIColor *)color
                                       value:(NSString *)value
                                detailClass:(Class)detailClass {
-    PSSpecifier *spec = ODSettingsCellSpecifier([ODSettingsLinkCell class], title, 64.0);
+    // Link rows share the two-line subtitle treatment with switch rows.
+    PSSpecifier *spec = ODSettingsCellSpecifier([ODSettingsLinkCell class], title, 76.0);
     // PSListController only routes a detail row when its specifier has a target.
     // Keep the root controller as that owner so every link opens its detail class.
     spec.target = self;
