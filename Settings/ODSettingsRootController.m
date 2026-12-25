@@ -119,6 +119,10 @@ static PSSpecifier *ODSettingsGroup(NSString *name, NSString *footer) {
                                       value:(NSString *)value
                                detailClass:(Class)detailClass {
     PSSpecifier *spec = ODSettingsCellSpecifier([ODSettingsLinkCell class], title, 64.0);
+    // PSListController only routes a detail row when its specifier has a target.
+    // Keep the root controller as that owner so every link opens its detail class.
+    spec.target = self;
+    spec.cellType = PSLinkCell;
     [spec setProperty:title forKey:@"odTitle"];
     [spec setProperty:subtitle forKey:@"odSubtitle"];
     [spec setProperty:icon forKey:@"odIcon"];
@@ -129,6 +133,20 @@ static PSSpecifier *ODSettingsGroup(NSString *name, NSString *footer) {
         spec.detailControllerClass = detailClass;
     }
     return spec;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    PSSpecifier *spec = [self specifierAtIndex:[self indexForIndexPath:indexPath]];
+    Class detailClass = spec.detailControllerClass;
+    if (!detailClass) {
+        [super tableView:tableView didSelectRowAtIndexPath:indexPath];
+        return;
+    }
+    UIViewController *controller = [[detailClass alloc] init];
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (controller) {
+        [self.navigationController pushViewController:controller animated:YES];
+    }
 }
 
 - (NSMutableArray *)od_buildSpecifiers {

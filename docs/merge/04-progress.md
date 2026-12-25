@@ -1,5 +1,28 @@
 # 执行进度
 
+## 13 真机验收首轮：修复 Settings 链接导航与重复箭头（2026-12-26，验收进行中）
+
+状态：用户明确要求“开始真机验收、继续”。批次 13 已完成原安装保护与回滚包准备，在指定设备上安装、检查并实测最终候选；首轮发现的两处界面问题已修复、重新构建安装并真机复验。其余语言／外观、配置写入及全量工具矩阵仍在后续验收中，不把本轮标为全部完成。
+
+### 已完成
+
+- **保护与安装**：改动前备份原设备安装文件并生成回滚包；升级后的 `dpkg-query` 为 `1.0.203_install ok installed`，最终安装的 Settings 二进制 MD5 与候选包成员一致。验收时的其他设备控制活动与旧悬浮诊断栏干扰已通过 PID、守护日志和截图区分；没有把它们归为候选崩溃。
+- **根因一：链接无响应**：`Settings/ODSettingsRootController.m` 的自定义链接除设置 `target = self` 外还必须使用 `PSLinkCell`，并在 `tableView:didSelectRowAtIndexPath:` 中显式按 `detailControllerClass` 创建详情控制器、取消行选中并推入当前 `navigationController`；无详情类交回父类。仅添加 `target` 的第一轮中间包在真机仍不跳转，未当作通过。
+- **根因二：双 chevron**：使用原生链接语义后 Preferences 也会添加 accessory。`Settings/ODSettingsCells.m` 的 `ODSettingsLinkCell` 在 `super` 刷新、配置自绘箭头后设置 `accessoryType = UITableViewCellAccessoryNone`、`accessoryView = nil`；最终包真机根页每个自绘链接只有一个箭头，返回和详情跳转正常。
+- **日志页面真机实测**：最终安装包上实际打开简体中文根页、运行日志页并加载 daemon 日志尾部；点导出出现系统分享面板，最终包附件约 635 KB（路由修复中间包上约 1.1 MB）。在路由修复包上验证了清理确认、取消保持约 392 MB 不变、确认后自动刷新报告并弹“日志已清理”；随后 `wc -c` 为 log 2,854／out 0／err 2,638 字节，odebugd 与 Preferences 均存活。最终包保留相同日志模块，仅进一步去除原生 accessory。
+- **测试与候选**：新增 `tests/test_batch13_contract.py` 4 项回归断言，更新旧批次合同以保留历史章节并允许当前顶部新批次。最终候选 `packages/com.tanyou.odebug_1.0.203_iphoneos-arm64e.deb`：22,150,380 字节，SHA-256 `4cfc3d8cef170580303d36a2e879a5e5e10f2ae556f2ec8121b66934a649655a`，MD5 `dbced8a4bd3d6fcfac123505b3549f7d`；arm64 + arm64e。最终包安装后守护进程正常重启，4321 `!screen`／HID 自检、4322 `!ps` 与 `doctor` 均通过。详细记录见 [批次13真机验收](13-device-acceptance.md)。
+
+### 验证结果
+
+- 定向：`python3 -m unittest tests.test_batch13_contract tests.test_batch12_contract tests.test_batch11_contract tests.test_batch7_contract` 通过。
+- 全量：`./test.sh` exit 0，Python 391 项、30 个主机 shell 脚本通过（包含本轮文档与新合同）；`SKIP_TESTS=1 ./build.sh` exit 0，最终候选校验值与真机安装副本一致。
+- 最终设备状态：已安装最终候选，odebugd 与 Preferences 存活，保留运行日志页打开；未实际执行整机回滚，保留已验收的新版本。
+
+### 尚未做 / 下一批
+
+- 英文／繁体中文真机外观、系统语言切换、深浅色、动态字号、VoiceOver、iPad 分享 popover 尚未完整验收。
+- 令牌与端口修改、MCP 开关重启后的监听、调试目标选择、安全模式恢复、WLAN 鉴权正反例、46 项工具逐项验证及 `0/46` 状态来源尚未完整验收；未接入 FLEX、未改默认令牌。后续重构仍在。
+
 ## 12 运行日志查看、导出与受管清理（2026-12-26，离线完成）
 
 状态：离线测试通过；新增共享日志导出模块、daemon 协议扩展、设置页运行日志页、客户端、三语资源和宿主／合同测试，双架构安装包已构建并核验；未连接手机、未安装、未重载；FLEX 未接入，默认令牌仍为 `opendebug`。

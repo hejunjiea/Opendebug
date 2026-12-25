@@ -124,3 +124,9 @@
 - `src/daemon/ODDaemonIO.m` 在原有 `!log` 清空日志语义上接入 `export` 与 `clear`：打开时拒绝符号链接、FIFO 等非普通文件并核对设备号／inode；清理先整单预检全部受管路径，再逐项 `ftruncate` 与 `fsync`，保留路径本身，失败时回传已清理数量、释放字节与原因。并发写入可能让一次快照包含多一步输出；这不是对日志内容的不可变备份。
 - `Settings/ODSettingsLogClient.h/.m` 只连接设备回环 `127.0.0.1:4322`，严格发送单行 `AUTH <令牌> !log export` 或 `AUTH <令牌> !log clear`，有超时、8 MiB 响应上限、拒绝/无效帧/截断检测，不记录或返回认证行。`Settings/ODSettingsLogsController.h/.m` 提供运行日志页：进入后在后台读取，显示只读等宽可选择文本；导出只写当前已加载文本到临时 UTF-8 文件并打开系统分享面板；清理先二次确认，成功后重新读取。Root 仅新增“运行日志”入口，Cells 和共享诊断路径未改动。
 - 三张 `Localizable.strings` 同步新增 19 项，共各 243 项，英文、简体与繁体保持同键；新增 `tests/test_log_export.m/.sh`、`tests/test_settings_log_client.m/.sh` 和 `tests/test_batch12_contract.py`。本批止于宿主、静态合同、双架构交叉编译与隔离包核验；状态为已实现待验证，未连接手机、未安装或重载、未验证真机权限/分享面板/动态语言外观，FLEX 未接入。
+
+## 10. 批次13 说明（2026-12-26，真机验收进行中）
+
+- 在用户指定的真机上完成首轮升级与回退备份后，发现批次12的 Settings 三个自定义入口存在真实导航缺陷：仅设置 `target = self` 仍停留在根页。最终在 `ODSettingsRootController.m` 中把链接 specifier 标为 `PSLinkCell` 并显式按 `detailControllerClass` 实例化、通过当前 `navigationController` 推入详情页；无详情类时交还父类处理。
+- 采用 `PSLinkCell` 后 Preferences 会在自定义 `ODSettingsLinkCell` 上再装一个系统 chevron，真机出现双箭头。该单元格的 `refreshCellContentsWithSpecifier:` 在父类刷新之后清空原生 `accessoryType`／`accessoryView`，仅保留自绘 chevron 与可用点击区域。新增 `tests/test_batch13_contract.py` 锁定显式导航、空详情回退、全部链接注册与去重 accessory；最终候选在重新加载后的真实 Preferences 进程中确认单箭头、入口可打开和日志页显示。
+- 2026-12-26 的设备结果与尚待验收项目以 `docs/merge/04-progress.md` 及 `13-device-acceptance.md` 为准。台账中的全量真机验收状态保持“已实现待验证”；本次局部 UI、真实文件清理和分享面板结果不替代其余工具、权限、外观与配置写入的验收。

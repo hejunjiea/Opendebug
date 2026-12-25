@@ -366,6 +366,11 @@ static UIColor *ODSettingsStateColor(ODSettingsCapabilityState state) {
     self.chevronView.hidden = !disclosure;
     self.selectionStyle = disclosure
         ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
+    // The custom chevron above replaces UIKit's accessory. A link specifier can
+    // make Preferences install its own accessory as well; keeping both shrinks
+    // contentView and renders two chevrons side by side on device.
+    self.accessoryType = UITableViewCellAccessoryNone;
+    self.accessoryView = nil;
     self.accessibilityLabel = ODSettingsLocalizedFormat(@"%@，%@，%@",
         self.odTitleLabel.text, self.odSubtitleLabel.text, self.odValueLabel.text);
 }
