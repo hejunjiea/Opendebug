@@ -43,7 +43,7 @@ class Batch11ContractTests(unittest.TestCase):
 
     def test_three_complete_equivalent_tables(self):
         expected = set(self.tables["en"])
-        self.assertEqual(len(expected), 224)
+        self.assertEqual(len(expected), 243)
         for language in LANGUAGES:
             self.assertEqual(set(self.tables[language]), expected, language)
         for language in ("en", "zh-Hans", "zh-Hant"):
@@ -291,7 +291,7 @@ class Batch11ContractTests(unittest.TestCase):
         self.assertIn("已实现待验证", row)
         self.assertIn("批次11", row)
         self.assertIn("## 8. 批次11 说明", ledger)
-        self.assertIn("224", ledger)
+        self.assertIn("243", ledger)
         progress = read("docs/merge/04-progress.md")
         self.assertIn("## 11 Settings 多语言", progress)
         self.assertIn("离线测试通过", progress)

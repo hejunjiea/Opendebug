@@ -1,4 +1,5 @@
 #import "ODDaemonInternal.h"
+#import "ODLogExport.h"
 #pragma mark - 命令分发
 
 /// 在设备上运行一条命令并捕获输出（WLAN 自给自足：!dpkg 等用）
@@ -256,6 +257,8 @@ NSString *helpText(void) {
         @"  !net                网络状态：绑定模式 + 手机各网卡 IP（WLAN 直连用）\n"
         @"  !vclog [秒]        读系统日志里的 VCDump（WLAN 下看目标 App 视图树，默认 20 秒）\n"
         @"  !log [n]            看 odebugd 自己的日志（默认 40 行）\n"
+        @"  !log export         导出末尾日志（每个文件最多 512KiB）\n"
+        @"  !log clear          清空 odebugd 自己管理的三个日志文件\n"
         @"  !exit               断开本连接\n", gVersion, getpid()];
 }
 
@@ -338,7 +341,30 @@ NSString *systemInfo(void) {
 }
 
 NSString *tailLog(NSString *arg) {
-    int n = atoi(trim(arg).UTF8String);
+    NSString *mode = trim(arg);
+    if ([mode isEqualToString:@"clear"]) {
+        NSUInteger cleared = 0;
+        unsigned long long released = 0;
+        NSError *error = nil;
+        NSString *directory = gLogPath.stringByDeletingLastPathComponent;
+        if (!ODLogExportClear(directory, &cleared, &released, &error)) {
+            return [NSString stringWithFormat:@"❌ 清理日志失败（已清理 %lu 个文件，%llu 字节）：%@\n",
+                (unsigned long)cleared, released, error.localizedDescription ?: @"未知错误"];
+        }
+        return [NSString stringWithFormat:@"OK: 已清理 %lu 个日志文件，释放 %llu 字节\n",
+            (unsigned long)cleared, released];
+    }
+    if ([mode isEqualToString:@"export"]) {
+        NSError *error = nil;
+        NSString *report = ODLogExportText(gLogPath.stringByDeletingLastPathComponent,
+                                           ODLogExportDefaultMaxBytes, [NSDate date], &error);
+        if (!report) {
+            return [NSString stringWithFormat:@"❌ 导出日志失败：%@\n",
+                error.localizedDescription ?: @"未知错误"];
+        }
+        return report;
+    }
+    int n = atoi(mode.UTF8String);
     if (n <= 0) n = 40;
     NSString *content = tailFileFromEnd(gLogPath, 512 * 1024);
     if (!content) return @"(暂无日志)";
@@ -474,4 +500,3 @@ NSString *cmdAuto(NSString *arg) {
     }
     return @"用法: !auto status | on | off | run\n";
 }
-

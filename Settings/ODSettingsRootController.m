@@ -8,6 +8,7 @@
 #import "ODSettingsCells.h"
 #import "ODSettingsHelpController.h"
 #import "ODSettingsLocalization.h"
+#import "ODSettingsLogsController.h"
 #import "ODSettingsMCPController.h"
 #import "ODSettingsStatus.h"
 #import "ODSettingsTokenController.h"
@@ -180,6 +181,12 @@ static PSSpecifier *ODSettingsGroup(NSString *name, NSString *footer) {
            color:[UIColor systemBlueColor]
            value:[ODSettingsStatus mcpServiceSummary]
      detailClass:[ODSettingsMCPController class]]];
+    [specs addObject:[self od_linkSpecifierWithTitle:@"运行日志"
+        subtitle:@"查看、导出或清理 odebugd 日志"
+            icon:@"doc.text.fill"
+           color:[UIColor systemGrayColor]
+           value:@""
+     detailClass:[ODSettingsLogsController class]]];
     [specs addObject:[self od_switchSpecifierWithTitle:@"WLAN 直连"
         subtitle:@"4321/4322/8090 监听局域网，访问都需要令牌"
             icon:@"wifi"

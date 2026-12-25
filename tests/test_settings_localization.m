@@ -68,8 +68,8 @@ int main(void) {
         [ODSettingsLocalization stringsForLanguage:@"zh-Hans"];
     NSDictionary<NSString *, NSString *> *hant =
         [ODSettingsLocalization stringsForLanguage:@"zh-Hant"];
-    ODCheck(en.count == 224 && hans.count == 224 && hant.count == 224,
-            @"每套本地化资源应包含 224 条有效文案");
+    ODCheck(en.count == 243 && hans.count == 243 && hant.count == 243,
+            @"每套本地化资源应包含 243 条有效文案");
     ODCheck([[NSSet setWithArray:en.allKeys] isEqualToSet:[NSSet setWithArray:hans.allKeys]],
             @"en 与 zh-Hans 键集合必须一致");
     ODCheck([[NSSet setWithArray:en.allKeys] isEqualToSet:[NSSet setWithArray:hant.allKeys]],

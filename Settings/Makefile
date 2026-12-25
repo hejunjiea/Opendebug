@@ -11,6 +11,8 @@ OpenDebugSettings_FILES = ODSettingsRootController.m \
                           ODSettingsHelpController.m \
                           ODSettingsCells.m \
                           ODSettingsMCPController.m \
+                          ODSettingsLogsController.m \
+                          ODSettingsLogClient.m \
                           ODSettingsLocalization.m \
                           ODSettingsStatus.m \
                           ../src/shared/ODPreferences.m \
