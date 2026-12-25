@@ -7,6 +7,7 @@
 #import "ODSettingsCapabilitiesController.h"
 #import "ODSettingsCells.h"
 #import "ODSettingsHelpController.h"
+#import "ODSettingsLocalization.h"
 #import "ODSettingsMCPController.h"
 #import "ODSettingsStatus.h"
 #import "ODSettingsTokenController.h"
@@ -80,9 +81,9 @@ static PSSpecifier *ODSettingsCellSpecifier(Class cellClass,
 }
 
 static PSSpecifier *ODSettingsGroup(NSString *name, NSString *footer) {
-    PSSpecifier *group = [PSSpecifier groupSpecifierWithName:name ?: @""];
+    PSSpecifier *group = [PSSpecifier groupSpecifierWithName:ODSettingsLocalized(name ?: @"")];
     if (footer.length > 0) {
-        [group setProperty:footer forKey:@"footerText"];
+        [group setProperty:ODSettingsLocalized(footer) forKey:@"footerText"];
     }
     return group;
 }
@@ -241,10 +242,10 @@ static PSSpecifier *ODSettingsGroup(NSString *name, NSString *footer) {
         return;
     }
     if ([key isEqualToString:ODSettingsWLANKey] && on) {
-        NSString *message = @"4321/4322/8090 将监听局域网；任何拿到令牌的人都能访问。请只在可信网络开启。";
+        NSString *message = ODSettingsLocalized(@"4321/4322/8090 将监听局域网；任何拿到令牌的人都能访问。请只在可信网络开启。");
         if ([[ODSettingsStatus currentToken] isEqualToString:@"opendebug"]) {
             message = [message stringByAppendingString:
-                @"\n\n当前仍是默认令牌 opendebug：WLAN 直连不会生效（已自动降级为仅本机）。请先改成自定义令牌。"];
+                ODSettingsLocalized(@"\n\n当前仍是默认令牌 opendebug：WLAN 直连不会生效（已自动降级为仅本机）。请先改成自定义令牌。")];
         }
         [self od_presentConfirmWithTitle:@"开启 WLAN 直连？"
                                  message:message
@@ -296,13 +297,15 @@ static PSSpecifier *ODSettingsGroup(NSString *name, NSString *footer) {
                        destructive:(BOOL)destructive
                         completion:(void (^)(BOOL confirmed))completion {
     UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"取消"
+        alertControllerWithTitle:ODSettingsLocalized(title ?: @"")
+                         message:ODSettingsLocalized(message ?: @"")
+                 preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:ODSettingsLocalized(@"取消")
                                               style:UIAlertActionStyleCancel
                                             handler:^(UIAlertAction *action) {
         if (completion) completion(NO);
     }]];
-    [alert addAction:[UIAlertAction actionWithTitle:confirmTitle
+    [alert addAction:[UIAlertAction actionWithTitle:ODSettingsLocalized(confirmTitle ?: @"")
                                               style:destructive ? UIAlertActionStyleDestructive
                                                                 : UIAlertActionStyleDefault
                                             handler:^(UIAlertAction *action) {
@@ -313,8 +316,10 @@ static PSSpecifier *ODSettingsGroup(NSString *name, NSString *footer) {
 
 - (void)od_presentMessageWithTitle:(NSString *)title message:(NSString *)message {
     UIAlertController *alert = [UIAlertController
-        alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
-    [alert addAction:[UIAlertAction actionWithTitle:@"好"
+        alertControllerWithTitle:ODSettingsLocalized(title ?: @"")
+                         message:ODSettingsLocalized(message ?: @"")
+                 preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:ODSettingsLocalized(@"好")
                                               style:UIAlertActionStyleDefault
                                             handler:nil]];
     [self presentViewController:alert animated:YES completion:nil];

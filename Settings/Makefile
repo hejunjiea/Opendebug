@@ -11,6 +11,7 @@ OpenDebugSettings_FILES = ODSettingsRootController.m \
                           ODSettingsHelpController.m \
                           ODSettingsCells.m \
                           ODSettingsMCPController.m \
+                          ODSettingsLocalization.m \
                           ODSettingsStatus.m \
                           ../src/shared/ODPreferences.m \
                           ../src/shared/ODStatusSnapshot.m \
@@ -39,5 +40,6 @@ internal-stage::
 
 after-stage::
 	rm -f "$(THEOS_STAGING_DIR)/Library/PreferenceBundles/OpenDebugSettings.bundle/Root.plist"
+	cp -R Resources/*.lproj "$(THEOS_STAGING_DIR)/Library/PreferenceBundles/OpenDebugSettings.bundle/"
 
 include $(THEOS_MAKE_PATH)/bundle.mk

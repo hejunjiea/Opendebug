@@ -108,7 +108,7 @@ OpenDebug/
 │   └── usr/share/odebugd/odebugd.ent                    # odebugd 的最小 entitlements（沙盒外 + task_for_pid）
 └── Settings/                    # 自带设置包（OpenDebugSettings.bundle）
     ├── Makefile
-    ├── Resources/               # Info.plist / OpenDebugSettings.plist / Root.plist（设置 UI）
+    ├── Resources/               # PreferenceLoader plist 与 en / zh-Hans / zh-Hant.lproj 本地化资源
     ├── TANOpenDebugRootController.m    # 设置主控制器（加载 Root.plist）
     ├── TANOpenDebugAltListController.m # AltList 应用多选控制器（选注入目标 App + 写 Filter）
     └── ATL* / AltList.h / ...   # 复制的 AltList 库源码（应用选择列表 UI）
@@ -149,6 +149,33 @@ make package install        # 构建 + 安装 + 自动重启 SpringBoard
 | **注入调试目标应用** | 勾选要查看视图树的 App，保存后写入 Filter，**重启目标 App 生效** |
 
 > ⚠️ 令牌在**设置里改后需 `killall -9 SpringBoard`**（控制台在 SpringBoard 进程，读取令牌有缓存）。
+
+### Settings 多语言
+
+设置包随附 `en / zh-Hans / zh-Hant` 三套 `Localizable.strings`，安装到
+`OpenDebugSettings.bundle/<语言>.lproj/`。英文、简体中文、繁体中文覆盖状态卡片、开关与链接、
+46 项能力目录、帮助长文、输入与提示框以及 VoiceOver 标签；每套表含相同的 224 个键。
+协议命令名、能力名、端口与令牌值不翻译，定位与改偏好仍走原有控制系统。
+
+| 语言 | 资源 | 当前系统语言示例 | 说明 |
+|------|------|------------------|------|
+| `en` | `en.lproj/Localizable.strings` | `en`、`en-US` | 英文界面；未识别的首选语言最终回退到英文 |
+| `zh-Hans` | `zh-Hans.lproj/Localizable.strings` | `zh-Hans`、`zh-CN`、`zh-SG`、无地区的中文 | 简体中文原文 |
+| `zh-Hant` | `zh-Hant.lproj/Localizable.strings` | `zh-Hant`、`zh-TW`、`zh-HK`、`zh-MO` | 繁体中文；台湾／香港常见界面术语 |
+
+- **语言决定**：`ODSettingsLocalization` 先看首选语言（也兼容 `zh_CN` 等下划线写法）；
+  只要首选链能解析出受支持语言就采用它，否则回退 `en`。`zh-Hant` 的显式脚本或台湾、香港、
+  澳门地区映射到繁体表，其余 `zh` 映射到简体表。
+- **文案读取**：`ODSettingsLocalized(key)` 与 `ODSettingsLocalizedFormat(format, ...)`
+  是 Settings 共用的 Objective-C API。表从设置包资源目录加载并缓存，切换语言或资源路径时重新加载。
+  缺资源、缺键或空键时原样返回 key，因此测试宿主没有 `.lproj` 时既有中文断言保持兼容；
+  译文保留原格式串的占位符。状态摘要、能力标题／摘要／组名在读取属性时按当前语言查表，帮助行按
+  译文实际高度排版。
+- **测试覆盖**：`ODEBUG_SETTINGS_LANG` 可覆盖语言，`ODEBUG_SETTINGS_RESOURCES` 可把加载目录指向
+  `Settings/Resources`；进程内改环境后调用 `[ODSettingsLocalization reset]` 清缓存。这两个变量
+  是离线测试及诊断入口，正常安装直接使用系统语言和随包资源。
+- **验收范围**：本批未连接真机、未安装或重载；原生加载、三表一致性、回退和动态状态已由宿主编译测试
+  覆盖，iOS 设置页在浅深色、不同字号与系统语言切换下的最终外观留待真机验收。
 
 ### 2. 连接 TCP 控制台
 

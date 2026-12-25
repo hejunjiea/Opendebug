@@ -4,6 +4,7 @@
 #import <UIKit/UIKit.h>
 
 #import "ODSettingsCells.h"
+#import "ODSettingsLocalization.h"
 
 static CGFloat ODSettingsHelpTextHeight(NSString *text, UIFont *font, CGFloat width) {
     if (text.length == 0) {
@@ -23,6 +24,8 @@ static void ODSettingsAddHelpRow(NSMutableArray *specs,
                                  NSString *body,
                                  BOOL monospace,
                                  CGFloat width) {
+    title = ODSettingsLocalized(title ?: @"");
+    body = ODSettingsLocalized(body ?: @"");
     UIFont *font = monospace
         ? [UIFont monospacedSystemFontOfSize:14.0 weight:UIFontWeightRegular]
         : [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
@@ -49,14 +52,14 @@ static void ODSettingsAddHelpRow(NSMutableArray *specs,
 - (instancetype)init {
     self = [super init];
     if (self) {
-        self.title = @"使用说明";
+        self.title = ODSettingsLocalized(@"使用说明");
     }
     return self;
 }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"使用说明";
+    self.title = ODSettingsLocalized(@"使用说明");
 }
 
 - (NSArray *)specifiers {
@@ -76,7 +79,7 @@ static void ODSettingsAddHelpRow(NSMutableArray *specs,
     }
     CGFloat textWidth = MAX(220.0, tableWidth - 72.0);
 
-    [specs addObject:[PSSpecifier groupSpecifierWithName:@"怎么连接"]];
+    [specs addObject:[PSSpecifier groupSpecifierWithName:ODSettingsLocalized(@"怎么连接")]];
     ODSettingsAddHelpRow(specs, &index, @"USB 连接",
         @"电脑执行 iproxy 4321 4321（或 iproxy 4322 4322），然后用 telnet/nc 连接 127.0.0.1。",
         NO, textWidth);
@@ -87,7 +90,7 @@ static void ODSettingsAddHelpRow(NSMutableArray *specs,
         @"分析脚本 analysis/tools/odebug_console.py --port 4321/4322 --token <令牌>。MCP 服务默认 8090，可在 设置 → OpenDebug → MCP 服务 修改端口或关闭（1024–65535，重启 odebugd 后生效），经统一路由调用 46 个 AI 与电脑工具。",
         NO, textWidth);
 
-    [specs addObject:[PSSpecifier groupSpecifierWithName:@"三个端口"]];
+    [specs addObject:[PSSpecifier groupSpecifierWithName:ODSettingsLocalized(@"三个端口")]];
     ODSettingsAddHelpRow(specs, &index, @"4321 · 插件控制台",
         @"ODebug.dylib 注入到哪个进程，就连到哪个进程体内工作：视图树、类信息、内存与沙箱文件。进程没有被注入时不可用。",
         NO, textWidth);
@@ -98,7 +101,7 @@ static void ODSettingsAddHelpRow(NSMutableArray *specs,
         @"AI 与电脑工具的 JSON-RPC 入口，默认 8090，端口与开关见「MCP 服务」页。默认只监听本机；WLAN 直连开启且已改成自定义令牌后才监听局域网，访问需要令牌。",
         NO, textWidth);
 
-    [specs addObject:[PSSpecifier groupSpecifierWithName:@"AI 与电脑工具"]];
+    [specs addObject:[PSSpecifier groupSpecifierWithName:ODSettingsLocalized(@"AI 与电脑工具")]];
     ODSettingsAddHelpRow(specs, &index, @"状态卡怎么看",
         @"运行中表示后台与插件心跳正常；未就绪表示后台在线但手机操作员尚未加载；未知表示心跳超过 15 秒未更新或设置页还未读到状态。",
         NO, textWidth);
@@ -109,7 +112,7 @@ static void ODSettingsAddHelpRow(NSMutableArray *specs,
         @"列出 46 个工具。可用、未开启、未支持三态由当前能力清单和三个开关实时计算；关闭的权限不会因工具存在而放行。",
         NO, textWidth);
 
-    [specs addObject:[PSSpecifier groupSpecifierWithName:@"旧控制台命令速查"]];
+    [specs addObject:[PSSpecifier groupSpecifierWithName:ODSettingsLocalized(@"旧控制台命令速查")]];
     ODSettingsAddHelpRow(specs, &index, @"4321（进程内）",
         @"!vc top              最上层控制器\n"
         @"!vc                  视图树\n"
@@ -138,7 +141,7 @@ static void ODSettingsAddHelpRow(NSMutableArray *specs,
         @"两个旧控制台按令牌信任，不走 MCP 的三个权限开关。AI 调用需要同时满足入口权限与单次请求权限。",
         NO, textWidth);
 
-    [specs addObject:[PSSpecifier groupSpecifierWithName:@"排错"]];
+    [specs addObject:[PSSpecifier groupSpecifierWithName:ODSettingsLocalized(@"排错")]];
     ODSettingsAddHelpRow(specs, &index, @"状态显示未知",
         @"先确认 odebugd 正在运行；可在 4322 控制台发 !restart 重启后台，然后返回本页下拉刷新。",
         NO, textWidth);
@@ -157,7 +160,7 @@ static void ODSettingsAddHelpRow(NSMutableArray *specs,
         @"工具名存在于 46 个合同中，但当前没有注册实现。等待对应能力补齐，或改用旧控制台命令。",
         NO, textWidth);
 
-    [specs addObject:[PSSpecifier groupSpecifierWithName:@"安全须知"]];
+    [specs addObject:[PSSpecifier groupSpecifierWithName:ODSettingsLocalized(@"安全须知")]];
     ODSettingsAddHelpRow(specs, &index, @"令牌是唯一防线",
         @"不要使用弱令牌。WLAN 直连只在可信网络开启；任何拿到令牌的人都能读写内存、执行代码。",
         NO, textWidth);
@@ -171,12 +174,13 @@ static void ODSettingsAddHelpRow(NSMutableArray *specs,
         objectForInfoDictionaryKey:@"CFBundleVersion"];
     NSString *versionText = version.length > 0 ? version : @"1.0.203";
     if (build.length > 0) {
-        versionText = [NSString stringWithFormat:@"%@（构建 %@）", versionText, build];
+        versionText = ODSettingsLocalizedFormat(@"%@（构建 %@）", versionText, build);
     }
-    [specs addObject:[PSSpecifier groupSpecifierWithName:@"关于"]];
+    [specs addObject:[PSSpecifier groupSpecifierWithName:ODSettingsLocalized(@"关于")]];
     ODSettingsAddHelpRow(specs, &index, @"OpenDebug",
-        [NSString stringWithFormat:@"%@ · 动态调试与手机操作插件。设置页只负责显示和写偏好，手机操作统一走路由。",
-         versionText],
+        ODSettingsLocalizedFormat(
+            @"%@ · 动态调试与手机操作插件。设置页只负责显示和写偏好，手机操作统一走路由。",
+            versionText),
         NO, textWidth);
     return specs;
 }

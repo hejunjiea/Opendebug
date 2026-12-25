@@ -1,5 +1,29 @@
 # 执行进度
 
+## 11 Settings 多语言：英文、简体中文、繁体中文（2026-12-26，离线完成）
+
+状态：离线测试通过；Settings 原生源码与资源、宿主测试、文档已变更并生成 `arm64 + arm64e` 安装包；未连接手机、未安装、未重载；FLEX 未接入，默认令牌仍为 `opendebug`。
+
+### 已完成
+
+- **三套完整资源**：新增 `Settings/Resources/en.lproj/Localizable.strings`、`Settings/Resources/zh-Hans.lproj/Localizable.strings`、`Settings/Resources/zh-Hant.lproj/Localizable.strings`。三表均为 UTF-8 OpenStep 字符串表，各 224 个同键条目，无重复键；简体保留设置页原始中文，繁体使用台湾／香港常见术语并保留命令示例，英文使用完整译文且除 `·`、`–`、`→` 外不含非 ASCII 字符。`%@`、`%ld`、`%lu` 等格式占位符逐键跨语言一致。
+- **共享本地化加载器**：新增只依赖 Foundation 的 `Settings/ODSettingsLocalization.h/.m`，提供 `ODSettingsLocalized`、`ODSettingsLocalizedFormat`、`ODSettingsLocalization` 的 `supportedLanguages`、`currentLanguage`、`stringsForLanguage:`、`localizedStringForKey:`、`reset`。语言按明确覆盖或系统首选语言链解析，支持 `zh-Hans`、`zh-Hant`、`zh-TW`、`zh-HK`、`zh-MO` 及 `zh_CN`/`zh_TW` 等下划线形式；台湾、香港、澳门或显式 Hant 选繁体，其他中文选简体，非中文及未知语言回退英文。读取设置包资源目录并缓存；资源目录缺失、表缺失或损坏、缺键、空键时回退原字符串，保留无 `.lproj` 的既有宿主测试语义。
+- **设置界面全面接线**：`ODSettingsCells` 统一本地化标题／副标题／值／状态／占位符、令牌显隐提示、端口标签、无障碍描述与可访问性格式；`ODSettingsRootController` 本地化分组标题与页脚、链接文案、WLAN 风险说明及确认／消息告警按钮；`ODSettingsCapabilitiesController` 本地化标题、搜索占位符、分组统计与空结果；`ODSettingsMCPController`、`ODSettingsTokenController` 本地化标题、保存按钮、多行说明、错误与成功告警；`ODSettingsHelpController` 本地化页面标题、所有章节、版本与关于正文，并在翻译后用实际文字量高；`ODSettingsStatus` 保存能力标题／摘要／组名原文，getter 动态查表，状态词、可用性、操作员、连接方式、MCP 摘要、令牌遮罩与应用注入摘要一并本地化。工具名、协议关键字、端口、偏好键和令牌值不翻译。
+- **打包与资源生命周期**：`Settings/Makefile` 把本地化模块加入双语构建，并在 stage 后将 `Resources/*.lproj` 复制进 `OpenDebugSettings.bundle`；既有退役 `Root.plist` 清理和 `.DS_Store` 清理保持。Theos 打包将三张表转成 Apple 二进制属性列表，三张均逐键语义等于源表。`tests/test_settings_state.sh` 同步链接本地化模块。
+- **测试与合同**：新增 `tests/test_settings_localization.m/.sh`，真实编译并运行设置页源码，验证三语加载与动态状态、下划线地区映射、首选语言链、缺失/损坏资源与空键回退、格式化占位符、切回默认及缓存重置；新增 `tests/test_batch11_contract.py`（11 项），验证三表键集合、简繁差异、英文无中文与格式一致、Foundation-only 实现、各界面接线、帮助先翻译后量高、动态目录 getter、Makefile/staging 及文档状态。宿主合同还发现能力统计格式调用缺失右括号，已修复并通过完整 Theos 双架构编译。
+
+### 验证结果
+
+- `bash tests/test_settings_localization.sh`：设置页多语言加载、回退、格式化与动态状态测试通过；`bash tests/test_settings_state.sh`：既有设置页状态/目录/三态测试通过。
+- 全量 `./test.sh` exit 0：Python 379 项通过（新增 11 项）；28 个主机 shell 脚本全部通过（新增本地化原生测试），既有 MCP、偏好、AX、OCR、进程、文件、日志、安装与设置测试无回归。
+- `SKIP_TESTS=1 ./build.sh` exit 0：离线生成 `packages/com.tanyou.odebug_1.0.203_iphoneos-arm64e.deb`，实测 22,135,356 字节，SHA-256 `75cec86909fed4730a203bdf36b8ca28401ad52efb6d347f86e1809208543448`。
+- `dpkg-deb -c` 与解包核验：`OpenDebugSettings.bundle` 含 `en.lproj/Localizable.strings`、`zh-Hans.lproj/Localizable.strings`、`zh-Hant.lproj/Localizable.strings`，解包后的二进制表以 `plistlib` 读取分别与源表 224 项完全一致；设置二进制 `lipo -archs` 为 `arm64 arm64e`；包内 `OpenDebugSettings.bundle/Root.plist` 与 `.DS_Store` 条目数均为 0。未安装到任何手机。
+
+### 尚未做 / 下一批
+
+- 真机验收：在 iOS 设置中检查三套语言、区域回退、英文长文换行、动态类型字号、浅深色、VoiceOver、切换系统语言及辅助功能；本轮无设备连接、安装或重载。
+- 重构方案 v3 主干剩余：真机回归与验收、日志导出/清理界面、`ODMCP.m`（791 行）进一步拆分为薄协议入口、三个动态调试文件超过 800 行；FLEX 为可选扩展未接入。本批完成的是设置界面的静态／动态文案本地化，不把真机外观验收或其余剩余项标为完成。
+
 ## 10 证据导出可靠性加固：防复用、SHA-256 封存、ZIP 自检与原子发布（2026-12-26，离线完成）
 
 状态：离线测试通过；仅主机端 Python 标准库工具与测试、文档变更（`src/` 与原生二进制无变化，沿用批次9的 deb 产物 `12f20443…64b4d6`）；未连接手机、未安装、未重载；FLEX 未接入，默认令牌未改。

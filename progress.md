@@ -1,15 +1,14 @@
-# 批次 10 进度
+# 批次 11 进度：Settings 多语言
 
-- [x] 审计 `tools/odebug_evidence.py` 与 `tools/odebug_mobile.py` 的复用、封存、打包与退出码缺口
-- [x] 目录防复用（新目录或空目录；非空/文件拒绝且不写）
-- [x] 封存后拒绝追加、修改身份、写截图与重复封存
-- [x] `integrity/checksums.json` 逐文件 bytes+SHA-256，manifest 登记清单哈希与条目数
-- [x] `verify_evidence_directory` / `verify_evidence_zip` / `verify_evidence` 与 CLI `verify`
-- [x] ZIP 源校验、自检、临时文件、`os.replace` 原子发布与失败清理
-- [x] `odebug_mobile.py` 证据写入失败返回非零
-- [x] `tests/test_evidence_integrity.py` 9 项 + `tests/test_batch10_contract.py` 7 项；定向 54 项通过
-- [x] 全量 `./test.sh` exit 0：Python 368 项通过，27 个主机 shell 脚本全部通过
-- [x] 文档：README 5.6、tools/README、台账批次10说明与状态、04-progress 顶部批次10段、planning 三文件
-- [x] 快照 `OpenDebug-10-src.tar.gz`（1770 项，36704900 字节，SHA-256 `ae2a17848cae9c9fb063ff07e75bcf247e8eebe816e412dfcca18c8016d948e6`）、`OpenDebug-10-src-sha256.txt`（99 个 `src/` 文件全 OK）与 snapshots/README 索引
-- [x] 提交并推送 origin/main：`1e5faf3dc61bbaa8bb3b1af777ddf8e1639799df`，远端已同步
-- 约束：未连手机、未安装/重载、未动 FLEX、默认令牌 opendebug；原生源码未变，deb 沿用批次9 `12f20443…64b4d6`
+- [x] 盘点 Settings 控制器、模型与单元格的中文文案、无障碍标签和格式串，确认此前无本地化资源。
+- [x] `ODSettingsLocalization.h/.m`：三语覆盖与首选语言解析、下划线地区兼容、资源读取／缓存／重置、缺省原文回退、`ODSettingsLocalizedFormat` 与动态状态。
+- [x] 三份资源 `Settings/Resources/{en,zh-Hans,zh-Hant}.lproj/Localizable.strings`，各 224 项、键集合一致、占位符一致。
+- [x] 接线 Cells、Root、Capabilities、MCP、Token、Help、Status；帮助先翻译再量高，能力 getter 动态本地化，标识／端口／令牌不译。
+- [x] Makefile 打包 `.lproj`、宿主状态测试链接新模块；新增 `tests/test_settings_localization.m/.sh` 与 `tests/test_batch11_contract.py`（11 项）。
+- [x] 离线原生设置测试通过；全量 `./test.sh` exit 0：Python 379 项通过，28 个主机 shell 测试通过。
+- [x] `SKIP_TESTS=1 ./build.sh` exit 0；实测 deb 22,135,356 字节，SHA-256 `75cec86909fed4730a203bdf36b8ca28401ad52efb6d347f86e1809208543448`。
+- [x] 解包核验：`OpenDebugSettings` 为 `arm64 + arm64e`，三表已转为二进制 plist 并与 224 项源表逐键相同；无 `Root.plist`、无 `.DS_Store`。
+- [x] 文档：README、台账多语言行与批次11说明、04-progress、planning 三文件。
+- [x] 快照 `OpenDebug-11-src.tar.gz` 与 `src` 哈希清单；快照哈希、字节与条目记录在 `docs/merge/snapshots/README.md`（索引不纳入归档）。
+- [x] 提交并推送 `origin/main`，远端与本地最终提交核对一致。
+- 未做／保留：真机设置外观、深色模式、字号、VoiceOver、系统语言切换验收；未安装或重载设备，未改 FLEX、默认令牌或 `src/`；日志导出／清理和超大文件继续拆分仍属后续。

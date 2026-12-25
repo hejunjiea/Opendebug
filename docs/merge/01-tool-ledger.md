@@ -75,7 +75,7 @@
 | 迁移项 | 来源 | 去向 | 状态 |
 |---|---|---|---|
 | 偏好键 `enabled`、`port`、`debugLoggingEnabled`、`authToken`、`localOnly` | ios-mcp `IOSMCPPreferences.h:6-16` | 批次7：`src/shared/ODPreferences.*` 统一解析并并入 `com.tanyou.opendebug.settings`——`mcpEnabled`（默认开）、`mcpPort`（默认 8090，1024–65535）、令牌沿用 `debugAuthToken`（默认 opendebug，不改值）、WLAN 访问沿用 `debugBindAll`（等价旧 `localOnly` 取反）；`odebugd` 启动时应用开关与端口，设置页新增「MCP 服务」页；`debugLoggingEnabled` 未迁入（OpenDebug 日志常开，证据链依赖） | 已实现待验证 |
-| 多语言资源（en / zh-Hans / zh-Hant） | ios-mcp `prefs/Resources/*.lproj` | 并入 OpenDebug Settings 资源 | 未开始 |
+| 多语言资源（en / zh-Hans / zh-Hant） | ios-mcp `prefs/Resources/*.lproj` | 批次11：并入 OpenDebug Settings 的 `en.lproj`、`zh-Hans.lproj`、`zh-Hant.lproj`，三表各 224 个同键条目；`ODSettingsLocalization` 按系统首选语言/受支持语言覆盖加载并缓存，缺资源与缺键回退原文；状态卡片、46 项能力目录、帮助、MCP/令牌页、告警与 VoiceOver 文案接入，格式占位符三语一致；宿主测试覆盖映射、加载、回退、格式化和语言切换后的动态目录。真机设置页外观验收另行确认 | 已实现待验证 |
 | 模型/引擎：PaddleOCR（PP-OCRv5 mobile、ONNX Runtime 1.20.1、OpenCV 4.10.0、Clipper 6.4.2） | ios-mcp `third_party/paddleocr/` | 独立 OCR worker 依赖已随仓落地（`third_party/paddleocr/` 模型/运行时/许可；`ocr-worker/` 构建为 `/usr/libexec/odebug-ocr-worker`；批次4完成） | 已实现待验证 |
 | `mcp-ocr-worker` | ios-mcp 根目录 | 独立 worker 已落地为 `ocr-worker/`（安装名 `odebug-ocr-worker`，批次4完成） | 已实现待验证 |
 | `mcp-logreader` | ios-mcp 根目录 | 日志辅助件已落地为 `logreader/`（安装名 `odebug-logreader`，批次5完成） | 已实现待验证 |
@@ -110,3 +110,10 @@
 - `tools/odebug_evidence.py` 仍只依赖 Python 标准库：证据目录必须是新目录或空目录，非空目录直接拒绝且不改写其中文件；封存后拒绝继续追加、修改身份或重复 `finalize`。
 - 封存写出 `integrity/checksums.json`，逐文件登记 `results/`、`logs/`、`screenshots/` 的字节数与 SHA-256；`manifest.json` 的 `groups.integrity` 登记清单自身哈希与条目数。事后可用 `python3 tools/odebug_evidence.py verify <目录或 ZIP>` 校验内容变化、缺失、未登记受管文件、符号链接、越界路径与清单篡改。
 - `--evidence-zip` 先校验源目录，再写入临时文件并自检全部受管条目，通过后原子替换目标文件；源目录被改动、自检失败或磁盘写入失败时返回非零，已有旧压缩包保持不变，临时文件清理。该机制用于发现封存后改动，不是数字签名。
+
+## 8. 批次11 说明（2026-12-26）
+
+- 批次11 补齐重构方案 v3 一直遗留的 Settings 多语言资源：`Settings/Resources` 新增 `en.lproj`、`zh-Hans.lproj`、`zh-Hant.lproj`；三表各 224 项，键集合相同，简体表保留源中文，繁体和英文为独立译文。`Settings/Makefile` 将 `.lproj` 复制进 `OpenDebugSettings.bundle`，未新增第三方运行时或依赖。
+- `ODSettingsLocalization.h/.m` 仅依赖 Foundation：`currentLanguage` 解析 `en`、`zh-Hans`、`zh-Hant` 及常见地区／下划线写法，`stringsForLanguage:` 读取对应本地化表并缓存，`ODSettingsLocalized`/`ODSettingsLocalizedFormat` 在缺资源、缺键或空键时回退 key；表损坏或不是字典时等同无资源。测试专用 `ODEBUG_SETTINGS_LANG`、`ODEBUG_SETTINGS_RESOURCES` 与 `reset` 不改变正常安装路径。
+- 设置界面所有可见静态与动态文案经共享层或单元格本地化；`ODSettingsCapabilityInfo`／`ODSettingsGroupInfo` 保存原文、getter 动态查表，组名匹配也使用解析后的名称，帮助正文在本地化后量高。工具标识、协议关键字、数值、默认令牌和偏好域保持原值；`debugAuthToken` 默认仍为 `opendebug`，没有改偏好、新增联网或安装动作。
+- 验证与限制：新增 `tests/test_settings_localization.m/.sh` 和 `tests/test_batch11_contract.py`；离线原生测试及全量测试结果记录于 `docs/merge/04-progress.md`。本批不连手机、不安装／重载，iOS 设置页在真实设备上的外观、字号、深浅色与切换行为保留为待验收项；FLEX 仍未接入。

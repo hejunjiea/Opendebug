@@ -1,4 +1,5 @@
 #import "ODSettingsStatus.h"
+#import "ODSettingsLocalization.h"
 
 #import <CoreFoundation/CoreFoundation.h>
 #import <math.h>
@@ -22,6 +23,13 @@ static NSString * const ODSettingsGroupApps = @"应用与剪贴板";
 static NSString * const ODSettingsGroupDevice = @"设备与系统";
 static NSString * const ODSettingsGroupFiles = @"文件与安装";
 
+@interface ODSettingsCapabilityInfo () {
+    NSString *_rawTitle;
+    NSString *_rawSummary;
+    NSString *_rawGroupName;
+}
+@end
+
 @implementation ODSettingsCapabilityInfo
 
 - (instancetype)initWithName:(NSString *)name
@@ -32,14 +40,32 @@ static NSString * const ODSettingsGroupFiles = @"文件与安装";
     self = [super init];
     if (self) {
         _name = [name copy];
-        _title = [title copy];
-        _summary = [summary copy];
-        _groupName = [groupName copy];
+        // 目录只构建一次；保存原文，读取属性时再按当前语言查表。
+        _rawTitle = [title copy];
+        _rawSummary = [summary copy];
+        _rawGroupName = [groupName copy];
         _riskName = [riskName copy];
     }
     return self;
 }
 
+- (NSString *)title {
+    return ODSettingsLocalized(_rawTitle);
+}
+
+- (NSString *)summary {
+    return ODSettingsLocalized(_rawSummary);
+}
+
+- (NSString *)groupName {
+    return ODSettingsLocalized(_rawGroupName);
+}
+
+@end
+
+@interface ODSettingsGroupInfo () {
+    NSString *_rawName;
+}
 @end
 
 @implementation ODSettingsGroupInfo
@@ -48,10 +74,14 @@ static NSString * const ODSettingsGroupFiles = @"文件与安装";
                 capabilities:(NSArray<ODSettingsCapabilityInfo *> *)capabilities {
     self = [super init];
     if (self) {
-        _name = [name copy];
+        _rawName = [name copy];
         _capabilities = [capabilities copy] ?: @[];
     }
     return self;
+}
+
+- (NSString *)name {
+    return ODSettingsLocalized(_rawName);
 }
 
 @end
@@ -66,14 +96,14 @@ static NSString * const ODSettingsGroupFiles = @"文件与安装";
         _state = state;
         switch (state) {
             case ODSettingsCapabilityStateEnabled:
-                _stateTitle = @"可用";
+                _stateTitle = ODSettingsLocalized(@"可用");
                 break;
             case ODSettingsCapabilityStateDisabled:
-                _stateTitle = @"未开启";
+                _stateTitle = ODSettingsLocalized(@"未开启");
                 break;
             case ODSettingsCapabilityStateUnsupported:
             default:
-                _stateTitle = @"未支持";
+                _stateTitle = ODSettingsLocalized(@"未支持");
                 break;
         }
     }
@@ -98,11 +128,11 @@ static NSString * const ODSettingsGroupFiles = @"文件与安装";
 
 + (NSString *)titleForAvailability:(ODStatusAvailability)availability {
     switch (availability) {
-        case ODStatusAvailabilityRunning: return @"运行中";
-        case ODStatusAvailabilityNotReady: return @"未就绪";
-        case ODStatusAvailabilityUnknown: return @"未知";
+        case ODStatusAvailabilityRunning: return ODSettingsLocalized(@"运行中");
+        case ODStatusAvailabilityNotReady: return ODSettingsLocalized(@"未就绪");
+        case ODStatusAvailabilityUnknown: return ODSettingsLocalized(@"未知");
     }
-    return @"未知";
+    return ODSettingsLocalized(@"未知");
 }
 
 @end
@@ -193,7 +223,7 @@ static NSArray<NSString *> *ODSettingsGroupOrder(void) {
     for (NSString *groupName in ODSettingsGroupOrder()) {
         NSMutableArray<ODSettingsCapabilityInfo *> *items = [NSMutableArray array];
         for (ODSettingsCapabilityInfo *info in catalog) {
-            if ([info.groupName isEqualToString:groupName]) {
+            if ([info.groupName isEqualToString:ODSettingsLocalized(groupName)]) {
                 [items addObject:info];
             }
         }
@@ -282,16 +312,19 @@ static NSArray<NSString *> *ODSettingsGroupOrder(void) {
         ? [snapshot availabilityAtDate:now] : ODStatusAvailabilityUnknown;
     summary.availability = availability;
     summary.availabilityTitle = availability == ODStatusAvailabilityRunning
-        ? @"运行中" : (availability == ODStatusAvailabilityNotReady ? @"未就绪" : @"未知");
+        ? ODSettingsLocalized(@"运行中")
+        : (availability == ODStatusAvailabilityNotReady ? ODSettingsLocalized(@"未就绪")
+                                                        : ODSettingsLocalized(@"未知"));
     summary.operatorLoaded = availability != ODStatusAvailabilityUnknown &&
         snapshot.operatorLoaded;
     if (availability == ODStatusAvailabilityUnknown) {
-        summary.operatorTitle = @"未知";
+        summary.operatorTitle = ODSettingsLocalized(@"未知");
     } else {
-        summary.operatorTitle = snapshot.operatorLoaded ? @"已加载" : @"未加载";
+        summary.operatorTitle = snapshot.operatorLoaded ? ODSettingsLocalized(@"已加载")
+                                                        : ODSettingsLocalized(@"未加载");
     }
     summary.version = snapshot.version ?: @"";
-    summary.connectionTitle = bindAll ? @"WLAN" : @"本机";
+    summary.connectionTitle = bindAll ? ODSettingsLocalized(@"WLAN") : ODSettingsLocalized(@"本机");
     summary.states = [self statesForSnapshot:snapshot
                                        view:allowView
                                     control:allowControl
@@ -401,9 +434,9 @@ static NSArray<NSString *> *ODSettingsGroupOrder(void) {
 
 + (NSString *)mcpServiceSummary {
     if (![self boolValueForKey:ODSettingsMCPServiceKey defaultValue:YES]) {
-        return @"已关闭";
+        return ODSettingsLocalized(@"已关闭");
     }
-    return [NSString stringWithFormat:@"开启 · %ld", (long)[self mcpPort]];
+    return ODSettingsLocalizedFormat(@"开启 · %ld", (long)[self mcpPort]);
 }
 
 + (NSString *)currentToken {
@@ -430,7 +463,7 @@ static NSArray<NSString *> *ODSettingsGroupOrder(void) {
 }
 
 + (NSString *)maskedToken:(NSString *)token {
-    return token.length > 0 ? @"••••••••" : @"未设置";
+    return token.length > 0 ? @"••••••••" : ODSettingsLocalized(@"未设置");
 }
 
 + (NSString *)injectedAppsSummary {
@@ -438,9 +471,9 @@ static NSArray<NSString *> *ODSettingsGroupOrder(void) {
         (__bridge CFStringRef)ODSettingsPreferencesDomain);
     id object = value ? (__bridge_transfer id)value : nil;
     if (![object isKindOfClass:[NSArray class]] || [(NSArray *)object count] == 0) {
-        return @"仅系统 App";
+        return ODSettingsLocalized(@"仅系统 App");
     }
-    return [NSString stringWithFormat:@"%lu 个 App", (unsigned long)[(NSArray *)object count]];
+    return ODSettingsLocalizedFormat(@"%lu 个 App", (unsigned long)[(NSArray *)object count]);
 }
 
 @end

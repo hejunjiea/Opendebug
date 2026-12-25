@@ -4,6 +4,7 @@
 #import <UIKit/UIKit.h>
 
 #import "ODSettingsCells.h"
+#import "ODSettingsLocalization.h"
 #import "ODSettingsStatus.h"
 
 @interface ODSettingsCapabilitiesController () <UISearchResultsUpdating>
@@ -15,19 +16,19 @@
 - (instancetype)init {
     self = [super init];
     if (self) {
-        self.title = @"全部功能";
+        self.title = ODSettingsLocalized(@"全部功能");
     }
     return self;
 }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"全部功能";
+    self.title = ODSettingsLocalized(@"全部功能");
     self.searchController = [[UISearchController alloc]
         initWithSearchResultsController:nil];
     self.searchController.searchResultsUpdater = self;
     self.searchController.obscuresBackgroundDuringPresentation = NO;
-    self.searchController.searchBar.placeholder = @"搜索功能名称、说明或工具名";
+    self.searchController.searchBar.placeholder = ODSettingsLocalized(@"搜索功能名称、说明或工具名");
     self.navigationItem.searchController = self.searchController;
     self.navigationItem.hidesSearchBarWhenScrolling = NO;
     self.definesPresentationContext = YES;
@@ -80,8 +81,8 @@
         if (matches.count == 0) {
             continue;
         }
-        NSString *header = [NSString stringWithFormat:@"%@（%ld/%ld 可用）",
-            group.name, (long)enabledInGroup, (long)group.capabilities.count];
+        NSString *header = ODSettingsLocalizedFormat(@"%@（%ld/%ld 可用）",
+            group.name, (long)enabledInGroup, (long)group.capabilities.count);
         [specs addObject:[PSSpecifier groupSpecifierWithName:header]];
         for (ODSettingsCapabilityStatusInfo *status in matches) {
             ODSettingsCapabilityInfo *capability = status.capability;
@@ -104,8 +105,8 @@
     }
 
     if (specs.count == 0) {
-        [specs addObject:[PSSpecifier groupSpecifierWithName:@"没有匹配的功能"]];
-        [specs addObject:[PSSpecifier groupSpecifierWithName:@"换个关键词，或清空搜索查看全部 46 项"]];
+        [specs addObject:[PSSpecifier groupSpecifierWithName:ODSettingsLocalized(@"没有匹配的功能")]];
+        [specs addObject:[PSSpecifier groupSpecifierWithName:ODSettingsLocalized(@"换个关键词，或清空搜索查看全部 46 项")]];
     }
     return specs;
 }

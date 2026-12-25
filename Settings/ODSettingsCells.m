@@ -1,4 +1,5 @@
 #import "ODSettingsCells.h"
+#import "ODSettingsLocalization.h"
 #import "ODSettingsStatus.h"
 
 #import <Preferences/PSSpecifier.h>
@@ -148,7 +149,7 @@ static UIColor *ODSettingsStateColor(ODSettingsCapabilityState state) {
         return;
     }
     ODSettingsSummary *summary = (ODSettingsSummary *)value;
-    self.subtitleLabel.text = @"动态调试 · 操控手机";
+    self.subtitleLabel.text = ODSettingsLocalized(@"动态调试 · 操控手机");
     self.statusPill.text = [NSString stringWithFormat:@"● %@", summary.availabilityTitle];
     UIColor *pillColor = summary.availability == ODStatusAvailabilityRunning
         ? [UIColor systemGreenColor]
@@ -159,16 +160,16 @@ static UIColor *ODSettingsStateColor(ODSettingsCapabilityState state) {
 
     self.metricValues[0].text = [NSString stringWithFormat:@"%ld/%ld",
                                  (long)summary.enabledCount, (long)summary.totalCount];
-    self.metricCaptions[0].text = @"可用功能";
+    self.metricCaptions[0].text = ODSettingsLocalized(@"可用功能");
     self.metricValues[1].text = summary.operatorTitle;
-    self.metricCaptions[1].text = @"手机操作员";
+    self.metricCaptions[1].text = ODSettingsLocalized(@"手机操作员");
     self.metricValues[2].text = summary.connectionTitle;
-    self.metricCaptions[2].text = @"连接方式";
-    self.accessibilityLabel = [NSString stringWithFormat:
+    self.metricCaptions[2].text = ODSettingsLocalized(@"连接方式");
+    self.accessibilityLabel = ODSettingsLocalizedFormat(
         @"OpenDebug，%@，%@，功能 %ld/%ld 可用，手机操作员%@，连接方式%@",
         summary.availabilityTitle, self.subtitleLabel.text,
         (long)summary.enabledCount, (long)summary.totalCount,
-        summary.operatorTitle, summary.connectionTitle];
+        summary.operatorTitle, summary.connectionTitle);
 }
 
 - (void)layoutSubviews {
@@ -244,8 +245,8 @@ static UIColor *ODSettingsStateColor(ODSettingsCapabilityState state) {
 
 - (void)refreshCellContentsWithSpecifier:(PSSpecifier *)specifier {
     [super refreshCellContentsWithSpecifier:specifier];
-    self.odTitleLabel.text = [specifier propertyForKey:@"odTitle"] ?: @"";
-    self.odSubtitleLabel.text = [specifier propertyForKey:@"odSubtitle"] ?: @"";
+    self.odTitleLabel.text = ODSettingsLocalized([specifier propertyForKey:@"odTitle"] ?: @"");
+    self.odSubtitleLabel.text = ODSettingsLocalized([specifier propertyForKey:@"odSubtitle"] ?: @"");
     self.odSubtitleLabel.hidden = self.odSubtitleLabel.text.length == 0;
     self.iconView.image = ODSettingsSymbol([specifier propertyForKey:@"odIcon"]);
     UIColor *color = [specifier propertyForKey:@"odIconColor"];
@@ -262,8 +263,8 @@ static UIColor *ODSettingsStateColor(ODSettingsCapabilityState state) {
         value = [[specifier propertyForKey:@"odSwitchOn"] boolValue];
     }
     self.odSwitch.on = value;
-    self.odSwitch.accessibilityLabel = [NSString stringWithFormat:@"%@，%@",
-        self.odTitleLabel.text, value ? @"已开启" : @"已关闭"];
+    self.odSwitch.accessibilityLabel = ODSettingsLocalizedFormat(@"%@，%@",
+        self.odTitleLabel.text, value ? ODSettingsLocalized(@"已开启") : ODSettingsLocalized(@"已关闭"));
 }
 
 - (void)od_switchChanged {
@@ -275,8 +276,9 @@ static UIColor *ODSettingsStateColor(ODSettingsCapabilityState state) {
         void (^toggle)(BOOL) = block;
         toggle(self.odSwitch.isOn);
     }
-    self.odSwitch.accessibilityLabel = [NSString stringWithFormat:@"%@，%@",
-        self.odTitleLabel.text, self.odSwitch.isOn ? @"已开启" : @"已关闭"];
+    self.odSwitch.accessibilityLabel = ODSettingsLocalizedFormat(@"%@，%@",
+        self.odTitleLabel.text,
+        self.odSwitch.isOn ? ODSettingsLocalized(@"已开启") : ODSettingsLocalized(@"已关闭"));
 }
 
 - (void)layoutSubviews {
@@ -350,10 +352,10 @@ static UIColor *ODSettingsStateColor(ODSettingsCapabilityState state) {
 
 - (void)refreshCellContentsWithSpecifier:(PSSpecifier *)specifier {
     [super refreshCellContentsWithSpecifier:specifier];
-    self.odTitleLabel.text = [specifier propertyForKey:@"odTitle"] ?: @"";
-    self.odSubtitleLabel.text = [specifier propertyForKey:@"odSubtitle"] ?: @"";
+    self.odTitleLabel.text = ODSettingsLocalized([specifier propertyForKey:@"odTitle"] ?: @"");
+    self.odSubtitleLabel.text = ODSettingsLocalized([specifier propertyForKey:@"odSubtitle"] ?: @"");
     self.odSubtitleLabel.hidden = self.odSubtitleLabel.text.length == 0;
-    self.odValueLabel.text = [specifier propertyForKey:@"odValue"] ?: @"";
+    self.odValueLabel.text = ODSettingsLocalized([specifier propertyForKey:@"odValue"] ?: @"");
     self.odValueLabel.hidden = self.odValueLabel.text.length == 0;
     self.iconView.image = ODSettingsSymbol([specifier propertyForKey:@"odIcon"]);
     UIColor *color = [specifier propertyForKey:@"odIconColor"];
@@ -364,8 +366,8 @@ static UIColor *ODSettingsStateColor(ODSettingsCapabilityState state) {
     self.chevronView.hidden = !disclosure;
     self.selectionStyle = disclosure
         ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
-    self.accessibilityLabel = [NSString stringWithFormat:@"%@，%@，%@",
-        self.odTitleLabel.text, self.odSubtitleLabel.text, self.odValueLabel.text];
+    self.accessibilityLabel = ODSettingsLocalizedFormat(@"%@，%@，%@",
+        self.odTitleLabel.text, self.odSubtitleLabel.text, self.odValueLabel.text);
 }
 
 - (void)layoutSubviews {
@@ -438,16 +440,16 @@ static UIColor *ODSettingsStateColor(ODSettingsCapabilityState state) {
 
 - (void)refreshCellContentsWithSpecifier:(PSSpecifier *)specifier {
     [super refreshCellContentsWithSpecifier:specifier];
-    self.odTitleLabel.text = [specifier propertyForKey:@"odTitle"] ?: @"";
-    self.odSubtitleLabel.text = [specifier propertyForKey:@"odSubtitle"] ?: @"";
-    self.statePill.text = [specifier propertyForKey:@"odStateTitle"] ?: @"";
+    self.odTitleLabel.text = ODSettingsLocalized([specifier propertyForKey:@"odTitle"] ?: @"");
+    self.odSubtitleLabel.text = ODSettingsLocalized([specifier propertyForKey:@"odSubtitle"] ?: @"");
+    self.statePill.text = ODSettingsLocalized([specifier propertyForKey:@"odStateTitle"] ?: @"");
     NSInteger rawState = [[specifier propertyForKey:@"odState"] integerValue];
     ODSettingsCapabilityState state = (ODSettingsCapabilityState)rawState;
     UIColor *color = ODSettingsStateColor(state);
     self.statePill.textColor = color;
     self.statePill.backgroundColor = [color colorWithAlphaComponent:0.14];
-    self.accessibilityLabel = [NSString stringWithFormat:@"%@，%@，%@",
-        self.odTitleLabel.text, self.odSubtitleLabel.text, self.statePill.text];
+    self.accessibilityLabel = ODSettingsLocalizedFormat(@"%@，%@，%@",
+        self.odTitleLabel.text, self.odSubtitleLabel.text, self.statePill.text);
 }
 
 - (void)layoutSubviews {
@@ -513,7 +515,7 @@ static UIColor *ODSettingsStateColor(ODSettingsCapabilityState state) {
     id secure = [specifier propertyForKey:@"odSecure"];
     self.secureValue = secure ? [secure boolValue] : YES;
     self.textField.secureTextEntry = self.secureValue;
-    self.textField.placeholder = [specifier propertyForKey:@"odPlaceholder"] ?: @"调试令牌";
+    self.textField.placeholder = ODSettingsLocalized([specifier propertyForKey:@"odPlaceholder"] ?: @"调试令牌");
     [self od_updateEye];
 }
 
@@ -537,7 +539,8 @@ static UIColor *ODSettingsStateColor(ODSettingsCapabilityState state) {
     NSString *symbol = self.secureValue ? @"eye.fill" : @"eye.slash.fill";
     [self.eyeButton setImage:[UIImage systemImageNamed:symbol]
                     forState:UIControlStateNormal];
-    self.eyeButton.accessibilityLabel = self.secureValue ? @"显示令牌" : @"隐藏令牌";
+    self.eyeButton.accessibilityLabel = self.secureValue ? ODSettingsLocalized(@"显示令牌")
+                                                         : ODSettingsLocalized(@"隐藏令牌");
 }
 
 - (void)layoutSubviews {
@@ -584,17 +587,17 @@ static UIColor *ODSettingsStateColor(ODSettingsCapabilityState state) {
 
 - (void)refreshCellContentsWithSpecifier:(PSSpecifier *)specifier {
     [super refreshCellContentsWithSpecifier:specifier];
-    self.odTitleLabel.text = [specifier propertyForKey:@"odTitle"] ?: @"";
+    self.odTitleLabel.text = ODSettingsLocalized([specifier propertyForKey:@"odTitle"] ?: @"");
     self.odTitleLabel.hidden = self.odTitleLabel.text.length == 0;
-    self.odBodyLabel.text = [specifier propertyForKey:@"odBody"] ?: @"";
+    self.odBodyLabel.text = ODSettingsLocalized([specifier propertyForKey:@"odBody"] ?: @"");
     if ([[specifier propertyForKey:@"odMonospace"] boolValue]) {
         self.odBodyLabel.font = [UIFont monospacedSystemFontOfSize:14.0
                                                             weight:UIFontWeightRegular];
     } else {
         self.odBodyLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
     }
-    self.accessibilityLabel = [NSString stringWithFormat:@"%@，%@",
-        self.odTitleLabel.text, self.odBodyLabel.text];
+    self.accessibilityLabel = ODSettingsLocalizedFormat(@"%@，%@",
+        self.odTitleLabel.text, self.odBodyLabel.text);
 }
 
 - (void)layoutSubviews {
@@ -634,7 +637,7 @@ static UIColor *ODSettingsStateColor(ODSettingsCapabilityState state) {
         _odTitleLabel = [[UILabel alloc] initWithFrame:CGRectZero];
         _odTitleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
         _odTitleLabel.textColor = [UIColor labelColor];
-        _odTitleLabel.text = @"监听端口";
+        _odTitleLabel.text = ODSettingsLocalized(@"监听端口");
         [self.contentView addSubview:_odTitleLabel];
         _textField = [[UITextField alloc] initWithFrame:CGRectZero];
         _textField.keyboardType = UIKeyboardTypeNumberPad;
@@ -659,7 +662,7 @@ static UIColor *ODSettingsStateColor(ODSettingsCapabilityState state) {
         self.textField.text = text ?: @"";
     }
     self.textField.placeholder = [specifier propertyForKey:@"odPlaceholder"] ?: @"8090";
-    self.textField.accessibilityLabel = @"监听端口";
+    self.textField.accessibilityLabel = ODSettingsLocalized(@"监听端口");
 }
 
 - (void)od_portChanged {

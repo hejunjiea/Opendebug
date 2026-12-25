@@ -10,6 +10,7 @@ clang -fobjc-arc -fblocks -Wall -Wextra -Werror -Wno-unused-parameter \
     -I"$repo/Settings" \
     "$repo/tests/test_settings_state.m" \
     "$repo/Settings/ODSettingsStatus.m" \
+    "$repo/Settings/ODSettingsLocalization.m" \
     "$repo/src/shared/ODPreferences.m" \
     "$repo/src/shared/ODStatusSnapshot.m" \
     -framework Foundation -framework CoreFoundation \
