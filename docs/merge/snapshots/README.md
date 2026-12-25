@@ -1,9 +1,10 @@
 # 源码快照索引
 
-每个批次结束后在这里留一份工作区快照（排除 `.git`、`.theos`、`packages`、`.DS_Store`、`*.deb`、`docs/merge/baseline` 与 `docs/merge/snapshots`）。基线原件在 `docs/merge/baseline/`，不覆盖。
+每个批次结束后在这里留一份源码快照（排除 `.git`、`.theos`、`packages`、`.DS_Store`、`*.deb`、`docs/merge/baseline` 与 `docs/merge/snapshots`）。基线原件在 `docs/merge/baseline/`，不覆盖。自批次 12 起只打包 Git 跟踪及未忽略的新增普通文件，并额外排除 `analysis/`、`.trae*`、`.screenshots/`、`TOKEN*`、AppleDouble `._*` 与归档文件；归档不含重复目录项或本地运行缓存。旧批次快照保持原样。
 
 | 批次 | 文件 | 内容 | SHA-256 |
 |---|---|---|---|
+| 12 | `OpenDebug-12-src.tar.gz` | 批次 12 运行日志查看、导出与受管清理（`ODLogExport` 固定三文件尾部导出、拒绝符号链接／硬链接／非普通文件、整单预检清理；daemon `!log export`／`!log clear`；loopback `ODSettingsLogClient` 有限超时分片等待；`ODSettingsLogsController` 后台读取、导出与确认清理；Root 入口与三语各 243 项；两套原生测试、7 项合同与打包／文档；干净源码含 101 个 `src/` 文件，680 个普通文件，35,125,113 字节，约 35.1 MB）；逐文件哈希见 `OpenDebug-12-src-sha256.txt`（101 个 `src/` 文件全 OK） | `189e9b1c916979e211d3ff74c02de476ede68586f58d4096d33832e8dc513595` |
 | 11 | `OpenDebug-11-src.tar.gz` | 批次 11 Settings 多语言（`ODSettingsLocalization` Foundation-only 加载器与语言／地区映射、三份各 224 项的 `en`／`zh-Hans`／`zh-Hant` 表和打包接入、单元格／根页／能力目录／帮助／MCP／令牌／状态文案与无障碍、帮助译文后量高、动态能力 getter、宿主原生测试与 11 项合同；1781 项，36,732,029 字节，约 36.7 MB）；逐文件哈希见 `OpenDebug-11-src-sha256.txt`（99 个 `src/` 文件全 OK，本批未改 `src/`） | `747d2494d04f4471be7996e65a8603ca67bb523a890cbd38beb67d301cb0177f` |
 | 10 | `OpenDebug-10-src.tar.gz` | 批次 10 证据导出可靠性加固（`tools/odebug_evidence.py` 目录防复用、封存后拒绝修改、`integrity/checksums.json` 逐文件 bytes+SHA-256、ZIP 自检与原子发布、`verify` 目录/ZIP 校验；`tools/odebug_mobile.py` 证据失败返回非零；`tests/test_evidence_integrity.py` 9 项、`tests/test_batch10_contract.py` 7 项、README 5.6 与台账批次 10 说明；1770 项，约 35 MB）；逐文件源码哈希见 `OpenDebug-10-src-sha256.txt`（`src/` 99 个文件未变，本批仅主机工具、测试与文档） | `ae2a17848cae9c9fb063ff07e75bcf247e8eebe816e412dfcca18c8016d948e6` |
 | 9 | `OpenDebug-9-src.tar.gz` | 批次 9 旧控制台输入命令与重复实现清理（4321 新增 `!text`/`!type`/`!key` 经 `ODRouter` 调用 `input_text`/`press_key`，删除插件侧 `tan_cmd_safe/ps/ls/cat/sys` 与 `tan_listProcesses`，电脑端 `odebug_mobile.py` 新增 `text`/`key` 子命令；1767 项，约 35 MB）；逐文件源码哈希见 `OpenDebug-9-src-sha256.txt`（99 个文件） | `071441a98a60328bdda5f410c1df9238f087ac3e7acad5deda6fc3875bec4e4b` |

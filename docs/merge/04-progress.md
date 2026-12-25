@@ -1,5 +1,25 @@
 # 执行进度
 
+## 12 运行日志查看、导出与受管清理（2026-12-26，离线完成）
+
+状态：离线测试通过；新增共享日志导出模块、daemon 协议扩展、设置页运行日志页、客户端、三语资源和宿主／合同测试，双架构安装包已构建并核验；未连接手机、未安装、未重载；FLEX 未接入，默认令牌仍为 `opendebug`。
+
+### 已完成
+
+- **共享导出层**：新增 `src/shared/ODLogExport.h/.m`。只管理同目录的 `odebugd.log`、`odebugd.out`、`odebugd.err`；每文件最多导出末尾 512 KiB，优先按 UTF-8 解码，整块解码失败时采用 Latin-1 回退以保留单字节文本，不抛异常；输出含 UTC 生成时间、上限与范围说明。读取使用 `lstat`、`O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC`、`fstat` 设备号／inode／普通文件复核，拒绝符号链接、硬链接（`st_nlink != 1`）、FIFO、目录及读取前换对象；上限校验避免超大或零上限。清理先整单预检全部受管路径，全部为单链接普通文件才逐项重新打开核对、`ftruncate(fd, 0)`、`fsync(fd)`，保留目录项，失败报告已处理数量与释放字节。
+- **daemon 协议**：`src/daemon/ODDaemonIO.m` 的 `!log export` 经共享层生成报告并以既有结束标记回传；`!log clear` 经共享层清理后返回 `OK:` 清理数量、释放字节；原尾部查看与清空处理保持兼容，失败文本不冒充成功。根 Makefile 的 daemon 共享源通配已自动编入新模块，不需要第二套实现。
+- **Settings 客户端**：新增 `Settings/ODSettingsLogClient.h/.m`，只连接 loopback `127.0.0.1:4322`；校验端口、正有限超时和令牌字符，发送精确的单行 `AUTH <令牌> !log export` 或 `AUTH <令牌> !log clear` 请求，8 MiB 响应上限、结束标记、拒绝／无效响应／超时分类，不泄露 AUTH 行。阻塞等待按截止时间计算，超长但有限的超时按 `poll(2)` 可表示的毫秒范围分段；分片到期后复核真实截止时间，避免把单次等待上限误判为总超时。
+- **运行日志页**：新增 `Settings/ODSettingsLogsController.h/.m`，并接入 `ODSettingsRootController.m`。UIViewController 提供只读可选择等宽文本、导出按钮和破坏性确认的清理按钮；忙时防重入，网络在后台队列、UI 回主线并弱引用防悬挂；导出仅写已加载文本到 `NSTemporaryDirectory/OpenDebugLogExports` 的 UTF-8 文件并打开 `UIActivityViewController`；清理成功后重新读取；错误与状态文案使用本地化 API。
+- **资源与测试**：三份 `Localizable.strings` 各补 19 项，现为各 243 个同键条目，英文无汉字且简繁有区分；新增 `tests/test_log_export.m/.sh`、`tests/test_settings_log_client.m/.sh`（真实 TCP loopback、分片 UTF-8、超时、拒绝、畸形响应等）与 `tests/test_batch12_contract.py`。Settings 编译与设备包内三语言资源需同时检查，宿主测试不能替代真机权限与实际分享面板验收。
+
+### 验证结果
+
+- 定向离线测试：`bash tests/test_log_export.sh` → `LOG_EXPORT_OK`；`bash tests/test_settings_log_client.sh` → `SETTINGS_LOG_CLIENT_OK`；`bash tests/test_settings_localization.sh` 与 `bash tests/test_settings_state.sh` 均通过。
+- 全量 `./test.sh`：Python 386 项通过，30 个主机 shell 脚本全部通过；回环客户端测试额外覆盖 `DBL_MAX` 这类合法但超出单次 `poll` 毫秒范围的有限超时。
+- `SKIP_TESTS=1 ./build.sh` exit 0；实际 deb 22,151,164 字节，SHA-256 `be2499572fb10e6081a0debcf13ac364651b9162b6733d27d53b6974d57935aa`；解包核验 `odebugd`、`OpenDebugSettings`、`ODebug.dylib` 均为 arm64 + arm64e，daemon 导出日志清理/导出共享符号，Settings 二进制保留新客户端与控制器类名，包内三语表各 243 项且与源表逐键一致，不含 `Root.plist`、`.DS_Store` 或 AppleDouble 文件。
+- 文档：README、台账多语言行与批次12节、本进度文件、planning 三文件和快照索引；仅提交源码/资源/测试/文档，不提交本地产物。
+- 未做／保留：未连接手机、未安装/重载，未做真机 daemon 文件权限、实际日志内容、清理持久效果、分享面板、外观与语言切换验收；未改 FLEX、默认令牌或凭据；超大动态调试文件与 `ODMCP.m` 继续拆分仍属后续。
+
 ## 11 Settings 多语言：英文、简体中文、繁体中文（2026-12-26，离线完成）
 
 状态：离线测试通过；Settings 原生源码与资源、宿主测试、文档已变更并生成 `arm64 + arm64e` 安装包；未连接手机、未安装、未重载；FLEX 未接入，默认令牌仍为 `opendebug`。

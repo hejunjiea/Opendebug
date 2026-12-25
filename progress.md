@@ -1,14 +1,13 @@
-# 批次 11 进度：Settings 多语言
+# 批次 12 进度：运行日志导出与受管清理
 
-- [x] 盘点 Settings 控制器、模型与单元格的中文文案、无障碍标签和格式串，确认此前无本地化资源。
-- [x] `ODSettingsLocalization.h/.m`：三语覆盖与首选语言解析、下划线地区兼容、资源读取／缓存／重置、缺省原文回退、`ODSettingsLocalizedFormat` 与动态状态。
-- [x] 三份资源 `Settings/Resources/{en,zh-Hans,zh-Hant}.lproj/Localizable.strings`，各 224 项、键集合一致、占位符一致。
-- [x] 接线 Cells、Root、Capabilities、MCP、Token、Help、Status；帮助先翻译再量高，能力 getter 动态本地化，标识／端口／令牌不译。
-- [x] Makefile 打包 `.lproj`、宿主状态测试链接新模块；新增 `tests/test_settings_localization.m/.sh` 与 `tests/test_batch11_contract.py`（11 项）。
-- [x] 离线原生设置测试通过；全量 `./test.sh` exit 0：Python 379 项通过，28 个主机 shell 测试通过。
-- [x] `SKIP_TESTS=1 ./build.sh` exit 0；实测 deb 22,135,356 字节，SHA-256 `75cec86909fed4730a203bdf36b8ca28401ad52efb6d347f86e1809208543448`。
-- [x] 解包核验：`OpenDebugSettings` 为 `arm64 + arm64e`，三表已转为二进制 plist 并与 224 项源表逐键相同；无 `Root.plist`、无 `.DS_Store`。
-- [x] 文档：README、台账多语言行与批次11说明、04-progress、planning 三文件。
-- [x] 快照 `OpenDebug-11-src.tar.gz` 与 `src` 哈希清单；快照哈希、字节与条目记录在 `docs/merge/snapshots/README.md`（索引不纳入归档）。
-- [x] 提交并推送 `origin/main`，远端与本地最终提交核对一致。
-- 未做／保留：真机设置外观、深色模式、字号、VoiceOver、系统语言切换验收；未安装或重载设备，未改 FLEX、默认令牌或 `src/`；日志导出／清理和超大文件继续拆分仍属后续。
+- [x] 审计旧 Settings、daemon `!tailLog` 与共享模块边界；确定仅三个固定 daemon 日志，上一批批次 11 多语言不回归。
+- [x] 新增 `ODLogExport`：512 KiB 尾读、UTF-8 回退、报告头、只读尾部兼容、非普通文件拒绝与清理整单预检、截断与 fsync。
+- [x] daemon 接入 `!log export`／`!log clear`；保留旧查看行为；新增 `tests/test_log_export.m/.sh`，定向通过。
+- [x] 新增 loopback `ODSettingsLogClient`、回环原生测试（分片认证/拒绝/错误/超时/超限），定向通过。
+- [x] 新增 `ODSettingsLogsController`、Root 入口、三语 19 项（各243项）；后台读取、导出已加载文本、确认清理与防重入；本地化与状态测试通过。
+- [x] 新增 `tests/test_batch12_contract.py` 7 项；全量 Python 386 项、30 个主机 shell 脚本通过。
+- [x] `SKIP_TESTS=1 ./build.sh` exit 0；最终候选 deb 22,151,164 字节，SHA-256 `be2499572fb10e6081a0debcf13ac364651b9162b6733d27d53b6974d57935aa`。
+- [x] 解包核验三个二进制均为 arm64 + arm64e、daemon 日志共享符号、Settings 新类、三语 243 项逐键一致，以及包内无 `Root.plist`／`.DS_Store`／AppleDouble。
+- [x] 文档、干净源码快照与 101 个 `src/` 文件的 SHA-256 清单。
+- [x] 本地提交并推送 `origin/main`，核对远端与工作区。
+- 未做／保留：真机 daemon 权限、实际日志内容、清理持久效果、分享面板、外观与语言切换；未连手机、未安装或重载、未改 FLEX、默认令牌不变；超大调试文件与 `ODMCP.m` 拆分仍属后续。

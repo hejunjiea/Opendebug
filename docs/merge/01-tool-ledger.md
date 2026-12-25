@@ -75,7 +75,7 @@
 | 迁移项 | 来源 | 去向 | 状态 |
 |---|---|---|---|
 | 偏好键 `enabled`、`port`、`debugLoggingEnabled`、`authToken`、`localOnly` | ios-mcp `IOSMCPPreferences.h:6-16` | 批次7：`src/shared/ODPreferences.*` 统一解析并并入 `com.tanyou.opendebug.settings`——`mcpEnabled`（默认开）、`mcpPort`（默认 8090，1024–65535）、令牌沿用 `debugAuthToken`（默认 opendebug，不改值）、WLAN 访问沿用 `debugBindAll`（等价旧 `localOnly` 取反）；`odebugd` 启动时应用开关与端口，设置页新增「MCP 服务」页；`debugLoggingEnabled` 未迁入（OpenDebug 日志常开，证据链依赖） | 已实现待验证 |
-| 多语言资源（en / zh-Hans / zh-Hant） | ios-mcp `prefs/Resources/*.lproj` | 批次11：并入 OpenDebug Settings 的 `en.lproj`、`zh-Hans.lproj`、`zh-Hant.lproj`，三表各 224 个同键条目；`ODSettingsLocalization` 按系统首选语言/受支持语言覆盖加载并缓存，缺资源与缺键回退原文；状态卡片、46 项能力目录、帮助、MCP/令牌页、告警与 VoiceOver 文案接入，格式占位符三语一致；宿主测试覆盖映射、加载、回退、格式化和语言切换后的动态目录。真机设置页外观验收另行确认 | 已实现待验证 |
+| 多语言资源（en / zh-Hans / zh-Hant） | ios-mcp `prefs/Resources/*.lproj` | 批次11：并入 OpenDebug Settings 的 `en.lproj`、`zh-Hans.lproj`、`zh-Hant.lproj`；批次12 新增运行日志导出与清理文案 19 项，三表现各 243 个同键条目；`ODSettingsLocalization` 按系统首选语言/受支持语言覆盖加载并缓存，缺资源与缺键回退原文；状态卡片、46 项能力目录、帮助、MCP/令牌页、运行日志页、告警与 VoiceOver 文案接入，格式占位符三语一致；宿主测试覆盖映射、加载、回退、格式化和语言切换后的动态目录。真机设置页外观验收另行确认 | 已实现待验证 |
 | 模型/引擎：PaddleOCR（PP-OCRv5 mobile、ONNX Runtime 1.20.1、OpenCV 4.10.0、Clipper 6.4.2） | ios-mcp `third_party/paddleocr/` | 独立 OCR worker 依赖已随仓落地（`third_party/paddleocr/` 模型/运行时/许可；`ocr-worker/` 构建为 `/usr/libexec/odebug-ocr-worker`；批次4完成） | 已实现待验证 |
 | `mcp-ocr-worker` | ios-mcp 根目录 | 独立 worker 已落地为 `ocr-worker/`（安装名 `odebug-ocr-worker`，批次4完成） | 已实现待验证 |
 | `mcp-logreader` | ios-mcp 根目录 | 日志辅助件已落地为 `logreader/`（安装名 `odebug-logreader`，批次5完成） | 已实现待验证 |
@@ -117,3 +117,10 @@
 - `ODSettingsLocalization.h/.m` 仅依赖 Foundation：`currentLanguage` 解析 `en`、`zh-Hans`、`zh-Hant` 及常见地区／下划线写法，`stringsForLanguage:` 读取对应本地化表并缓存，`ODSettingsLocalized`/`ODSettingsLocalizedFormat` 在缺资源、缺键或空键时回退 key；表损坏或不是字典时等同无资源。测试专用 `ODEBUG_SETTINGS_LANG`、`ODEBUG_SETTINGS_RESOURCES` 与 `reset` 不改变正常安装路径。
 - 设置界面所有可见静态与动态文案经共享层或单元格本地化；`ODSettingsCapabilityInfo`／`ODSettingsGroupInfo` 保存原文、getter 动态查表，组名匹配也使用解析后的名称，帮助正文在本地化后量高。工具标识、协议关键字、数值、默认令牌和偏好域保持原值；`debugAuthToken` 默认仍为 `opendebug`，没有改偏好、新增联网或安装动作。
 - 验证与限制：新增 `tests/test_settings_localization.m/.sh` 和 `tests/test_batch11_contract.py`；离线原生测试及全量测试结果记录于 `docs/merge/04-progress.md`。本批不连手机、不安装／重载，iOS 设置页在真实设备上的外观、字号、深浅色与切换行为保留为待验收项；FLEX 仍未接入。
+
+## 9. 批次12 说明（2026-12-26）
+
+- `src/shared/ODLogExport.h/.m` 是 daemon 与宿主机测试共用的日志导出实现；管理名称固定为 `odebugd.log`、`odebugd.out`、`odebugd.err`，默认每个文件只取末尾 512 KiB，不读取其他进程、崩溃报告、设备日志或证据包。`!log export` 保留旧协议线和 UTF-8／非 UTF-8 回退，并附上说明截断上限的文本报告头。导出与清理均拒绝符号链接、硬链接和 FIFO，打开后以 `fstat` 再核对设备、inode、文件类型与单链接状态。
+- `src/daemon/ODDaemonIO.m` 在原有 `!log` 清空日志语义上接入 `export` 与 `clear`：打开时拒绝符号链接、FIFO 等非普通文件并核对设备号／inode；清理先整单预检全部受管路径，再逐项 `ftruncate` 与 `fsync`，保留路径本身，失败时回传已清理数量、释放字节与原因。并发写入可能让一次快照包含多一步输出；这不是对日志内容的不可变备份。
+- `Settings/ODSettingsLogClient.h/.m` 只连接设备回环 `127.0.0.1:4322`，严格发送单行 `AUTH <令牌> !log export` 或 `AUTH <令牌> !log clear`，有超时、8 MiB 响应上限、拒绝/无效帧/截断检测，不记录或返回认证行。`Settings/ODSettingsLogsController.h/.m` 提供运行日志页：进入后在后台读取，显示只读等宽可选择文本；导出只写当前已加载文本到临时 UTF-8 文件并打开系统分享面板；清理先二次确认，成功后重新读取。Root 仅新增“运行日志”入口，Cells 和共享诊断路径未改动。
+- 三张 `Localizable.strings` 同步新增 19 项，共各 243 项，英文、简体与繁体保持同键；新增 `tests/test_log_export.m/.sh`、`tests/test_settings_log_client.m/.sh` 和 `tests/test_batch12_contract.py`。本批止于宿主、静态合同、双架构交叉编译与隔离包核验；状态为已实现待验证，未连接手机、未安装或重载、未验证真机权限/分享面板/动态语言外观，FLEX 未接入。
