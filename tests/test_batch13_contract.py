@@ -74,7 +74,8 @@ class Batch13ContractTests(unittest.TestCase):
         for token in (
             "验收进行中", "PSLinkCell", "accessoryType = UITableViewCellAccessoryNone",
             "accessoryView = nil", "4cfc3d8cef170580303d36a2e879a5e5e10f2ae556f2ec8121b66934a649655a",
-            "22,150,380", "195,800,243", "196,584,285", "正在清理运行日志",
+            "032d6a0adf3b58ddabbc5743e9864550382d185d7554a7ca32b9bfb636071f47",
+            "22,150,380", "22,152,628", "195,800,243", "196,584,285", "正在清理运行日志",
             "日志已清理", "尚未完成的验收", "VoiceOver", "46 项",
         ):
             self.assertIn(token, report)
@@ -91,6 +92,7 @@ class Batch13ContractTests(unittest.TestCase):
             self.assertIn("批次 13", text)
             self.assertIn("真机", text)
             self.assertIn("391", text)
+            self.assertIn("396", text)
 
 
 if __name__ == "__main__":

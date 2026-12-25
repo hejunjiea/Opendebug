@@ -294,11 +294,6 @@ static void ODTestStatus(void) {
     ODCheck([states[2][@"state"] isEqualToString:@"disabled"], @"系统能力应关闭");
     ODCheck([states[3][@"state"] isEqualToString:@"unsupported"], @"不可用能力应为 unsupported");
 
-    NSString *domain = [NSString stringWithFormat:@"com.tanyou.opendebug.status.tests.%@",
-                        [[NSUUID UUID] UUIDString]];
-    // CFPreferences 在宿主机沙箱里会卡在 cfprefsd；真实写入交给插件侧集成测试，
-    // 这里只验证字典往返与新鲜度判定。
-    (void)domain;
 }
 
 int main(void) {

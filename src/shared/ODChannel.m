@@ -324,7 +324,9 @@ static NSDictionary *ODChannelCallRaw(uint16_t port,
         if (error) {
             *error = [NSError errorWithDomain:@"ODChannel"
                                          code:5
-                                     userInfo:@{NSLocalizedDescriptionKey: @"内部响应缺少结束标记"}];
+                                     userInfo:@{NSLocalizedDescriptionKey:
+                                         [NSString stringWithFormat:@"内部响应缺少结束标记（已收 %lu 字节）",
+                                          (unsigned long)buffer.length]}];
         }
         return nil;
     }

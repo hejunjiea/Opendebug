@@ -5,7 +5,6 @@
 NS_ASSUME_NONNULL_BEGIN
 
 FOUNDATION_EXPORT NSString * const ODSettingsPreferencesDomain;
-FOUNDATION_EXPORT NSString * const ODSettingsStatusDomain;
 FOUNDATION_EXPORT NSString * const ODSettingsAllowViewKey;
 FOUNDATION_EXPORT NSString * const ODSettingsAllowControlKey;
 FOUNDATION_EXPORT NSString * const ODSettingsAllowSystemKey;
@@ -88,9 +87,11 @@ typedef NS_ENUM(NSInteger, ODSettingsCapabilityState) {
                                      view:(BOOL)allowView
                                   control:(BOOL)allowControl
                                    system:(BOOL)allowSystem
-                                 bindAll:(BOOL)bindAll;
-+ (nullable ODStatusSnapshot *)currentSnapshot;
-+ (ODSettingsSummary *)currentSummaryAtDate:(NSDate *)now;
+                                   bindAll:(BOOL)bindAll;
+/// Builds a summary from a snapshot already fetched by the Settings process.
+/// The runtime status never comes from another process's preferences domain.
++ (ODSettingsSummary *)summaryForSnapshotAtDate:(nullable ODStatusSnapshot *)snapshot
+                                            now:(NSDate *)now;
 
 + (BOOL)boolValueForKey:(NSString *)key defaultValue:(BOOL)defaultValue;
 + (BOOL)setBoolValue:(BOOL)value forKey:(NSString *)key;

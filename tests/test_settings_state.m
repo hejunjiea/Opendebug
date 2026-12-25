@@ -220,8 +220,6 @@ static void ODTestLabelsAndDefaults(void) {
 
     ODCheck([ODSettingsPreferencesDomain isEqualToString:@"com.tanyou.opendebug.settings"],
             @"偏好域必须与现有插件一致");
-    ODCheck([ODSettingsStatusDomain isEqualToString:@"com.tanyou.opendebug.status"],
-            @"状态域必须与现有插件一致");
     ODCheck([ODSettingsTokenKey isEqualToString:@"debugAuthToken"], @"令牌键不能改变");
     ODCheck([ODSettingsSafeModeKey isEqualToString:@"safeMode"], @"安全模式键不能改变");
     ODCheck([ODSettingsSafeModeFlagPath isEqualToString:@"/var/mobile/.eksafemode"],

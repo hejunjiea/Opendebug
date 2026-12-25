@@ -5,10 +5,13 @@
 
 #import "ODSettingsCells.h"
 #import "ODSettingsLocalization.h"
+#import "ODSettingsLogClient.h"
 #import "ODSettingsStatus.h"
 
 @interface ODSettingsCapabilitiesController () <UISearchResultsUpdating>
 @property (nonatomic, strong) UISearchController *searchController;
+@property (nonatomic, strong, nullable) ODStatusSnapshot *od_statusSnapshot;
+@property (nonatomic, assign) NSUInteger od_statusRefreshGeneration;
 @end
 
 @implementation ODSettingsCapabilitiesController
@@ -37,6 +40,7 @@
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self od_reloadCapabilities];
+    [self od_requestStatusRefresh];
 }
 
 - (NSArray *)specifiers {
@@ -51,8 +55,28 @@
     [self reloadSpecifiers];
 }
 
+- (void)od_requestStatusRefresh {
+    self.od_statusRefreshGeneration++;
+    NSUInteger generation = self.od_statusRefreshGeneration;
+    NSString *token = [ODSettingsStatus currentToken];
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSDictionary *dictionary = [ODSettingsLogClient statusSnapshotWithToken:token
+            port:ODSettingsLogClientDefaultPort timeout:2.0 error:nil];
+        ODStatusSnapshot *snapshot = dictionary
+            ? [ODStatusSnapshot snapshotFromDictionary:dictionary] : nil;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            ODSettingsCapabilitiesController *strongSelf = weakSelf;
+            if (!strongSelf || strongSelf.od_statusRefreshGeneration != generation) return;
+            strongSelf.od_statusSnapshot = snapshot;
+            [strongSelf od_reloadCapabilities];
+        });
+    });
+}
+
 - (NSMutableArray *)od_buildSpecifiers {
-    ODSettingsSummary *summary = [ODSettingsStatus currentSummaryAtDate:[NSDate date]];
+    ODSettingsSummary *summary = [ODSettingsStatus summaryForSnapshotAtDate:self.od_statusSnapshot
+                                                                        now:[NSDate date]];
     NSString *query = [self.searchController.searchBar.text
         stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
         .lowercaseString;

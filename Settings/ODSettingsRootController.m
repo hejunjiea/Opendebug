@@ -8,6 +8,7 @@
 #import "ODSettingsCells.h"
 #import "ODSettingsHelpController.h"
 #import "ODSettingsLocalization.h"
+#import "ODSettingsLogClient.h"
 #import "ODSettingsLogsController.h"
 #import "ODSettingsMCPController.h"
 #import "ODSettingsStatus.h"
@@ -15,6 +16,8 @@
 #import "Vendor/AltList/TANOpenDebugAltListController.h"
 
 @interface ODSettingsRootController ()
+@property (nonatomic, strong, nullable) ODStatusSnapshot *od_statusSnapshot;
+@property (nonatomic, assign) NSUInteger od_statusRefreshGeneration;
 @end
 
 @implementation ODSettingsRootController
@@ -46,6 +49,7 @@
         [ODSettingsStatus setBoolValue:flagExists forKey:ODSettingsSafeModeKey];
     }
     [self od_reloadSpecifiers];
+    [self od_requestStatusRefresh];
 }
 
 - (NSArray *)specifiers {
@@ -61,8 +65,29 @@
 }
 
 - (void)od_refresh {
-    [self od_reloadSpecifiers];
-    [self.table.refreshControl endRefreshing];
+    [self od_requestStatusRefresh];
+}
+
+- (void)od_requestStatusRefresh {
+    self.od_statusRefreshGeneration++;
+    NSUInteger generation = self.od_statusRefreshGeneration;
+    NSString *token = [ODSettingsStatus currentToken];
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        // Settings must never synchronously read the status persisted by
+        // another process. The daemon answers from its own memory.
+        NSDictionary *dictionary = [ODSettingsLogClient statusSnapshotWithToken:token
+            port:ODSettingsLogClientDefaultPort timeout:2.0 error:nil];
+        ODStatusSnapshot *snapshot = dictionary
+            ? [ODStatusSnapshot snapshotFromDictionary:dictionary] : nil;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            ODSettingsRootController *strongSelf = weakSelf;
+            if (!strongSelf || strongSelf.od_statusRefreshGeneration != generation) return;
+            strongSelf.od_statusSnapshot = snapshot;
+            [strongSelf od_reloadSpecifiers];
+            [strongSelf.table.refreshControl endRefreshing];
+        });
+    });
 }
 
 static PSSpecifier *ODSettingsCellSpecifier(Class cellClass,
@@ -151,7 +176,8 @@ static PSSpecifier *ODSettingsGroup(NSString *name, NSString *footer) {
 
 - (NSMutableArray *)od_buildSpecifiers {
     NSMutableArray *specs = [NSMutableArray array];
-    ODSettingsSummary *summary = [ODSettingsStatus currentSummaryAtDate:[NSDate date]];
+    ODSettingsSummary *summary = [ODSettingsStatus summaryForSnapshotAtDate:self.od_statusSnapshot
+                                                                        now:[NSDate date]];
 
     [specs addObject:[PSSpecifier emptyGroupSpecifier]];
     PSSpecifier *statusSpec = ODSettingsCellSpecifier([ODSettingsStatusCell class],

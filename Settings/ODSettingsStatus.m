@@ -5,7 +5,6 @@
 #import <math.h>
 
 NSString * const ODSettingsPreferencesDomain = @"com.tanyou.opendebug.settings";
-NSString * const ODSettingsStatusDomain = @"com.tanyou.opendebug.status";
 NSString * const ODSettingsAllowViewKey = @"allowView";
 NSString * const ODSettingsAllowControlKey = @"allowControl";
 NSString * const ODSettingsAllowSystemKey = @"allowSystem";
@@ -339,17 +338,14 @@ static NSArray<NSString *> *ODSettingsGroupOrder(void) {
     return summary;
 }
 
-+ (nullable ODStatusSnapshot *)currentSnapshot {
-    return [ODStatusStore readSnapshotFromDomain:ODSettingsStatusDomain];
-}
-
-+ (ODSettingsSummary *)currentSummaryAtDate:(NSDate *)now {
-    return [self summaryForSnapshot:[self currentSnapshot]
++ (ODSettingsSummary *)summaryForSnapshotAtDate:(nullable ODStatusSnapshot *)snapshot
+                                            now:(NSDate *)now {
+    return [self summaryForSnapshot:snapshot
                                 now:now
                                view:[self boolValueForKey:ODSettingsAllowViewKey defaultValue:YES]
                             control:[self boolValueForKey:ODSettingsAllowControlKey defaultValue:YES]
                              system:[self boolValueForKey:ODSettingsAllowSystemKey defaultValue:NO]
-                           bindAll:[self boolValueForKey:ODSettingsWLANKey defaultValue:NO]];
+                            bindAll:[self boolValueForKey:ODSettingsWLANKey defaultValue:NO]];
 }
 
 + (BOOL)boolValueForKey:(NSString *)key defaultValue:(BOOL)defaultValue {

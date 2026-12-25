@@ -187,6 +187,11 @@ static void ODExpectInvalid(NSString *token, uint16_t port, NSTimeInterval timeo
     result = [ODSettingsLogClient clearLogsWithToken:token port:port timeout:timeout error:&error];
     ODCheck(result == nil && [error.domain isEqualToString:ODSettingsLogClientErrorDomain] &&
             error.code == ODSettingsLogClientErrorInvalidArgument, label);
+    error = nil;
+    NSDictionary<NSString *, id> *snapshot =
+        [ODSettingsLogClient statusSnapshotWithToken:token port:port timeout:timeout error:&error];
+    ODCheck(snapshot == nil && [error.domain isEqualToString:ODSettingsLogClientErrorDomain] &&
+            error.code == ODSettingsLogClientErrorInvalidArgument, label);
 }
 
 int main(void) {
@@ -290,6 +295,55 @@ int main(void) {
         ODCheck(result == nil && error.code == ODSettingsLogClientErrorInvalidResponse,
                 @"response larger than the eight MiB ceiling is rejected");
         ODFinishServer(server, exportRequest);
+
+        const char *statusRequest =
+            "AUTH fixture-token !__rpc {\"op\":\"status.read\",\"request_id\":\"settings-status\"}\n";
+        NSString *statusPayload =
+            @"{\"status\":\"ok\",\"ok\":true,\"request_id\":\"settings-status\",\"payload\":{"
+             "\"snapshot\":{\"updated_at\":1798234000.25,\"operator_loaded\":true,"
+             "\"version\":\"1.0.203\",\"capabilities\":[{\"name\":\"tap_screen\",\"risk\":\"control\",\"available\":true}]}}}\n";
+        NSData *statusFrame = ODFrame(statusPayload);
+        server = ODStartServer(&port, statusRequest, statusFrame.bytes, statusFrame.length, 11, 0);
+        error = nil;
+        NSDictionary<NSString *, id> *snapshot =
+            [ODSettingsLogClient statusSnapshotWithToken:@"fixture-token" port:port timeout:2.0 error:&error];
+        ODCheck(error == nil && snapshot.count == 4 &&
+                [snapshot[@"version"] isEqualToString:@"1.0.203"] &&
+                [snapshot[@"operator_loaded"] boolValue] &&
+                [snapshot[@"updated_at"] doubleValue] == 1798234000.25 &&
+                [snapshot[@"capabilities"] count] == 1,
+                @"status.read returns only its authenticated, correlated snapshot through fragmented frames");
+        ODFinishServer(server, statusRequest);
+
+        NSString *rejectedStatus =
+            @"{\"status\":\"error\",\"code\":7,\"ok\":false,\"message\":\"状态快照尚未就绪\","
+             "\"request_id\":\"settings-status\"}\n";
+        NSData *rejectedStatusFrame = ODFrame(rejectedStatus);
+        server = ODStartServer(&port, statusRequest, rejectedStatusFrame.bytes, rejectedStatusFrame.length, 0, 0);
+        error = nil;
+        snapshot = [ODSettingsLogClient statusSnapshotWithToken:@"fixture-token" port:port timeout:2.0 error:&error];
+        ODCheck(snapshot == nil && error.code == ODSettingsLogClientErrorRejected &&
+                [error.userInfo[ODSettingsLogClientResponseKey] isEqualToString:rejectedStatus],
+                @"status.read keeps a daemon rejection as a distinct error");
+        ODFinishServer(server, statusRequest);
+
+        NSArray<NSString *> *invalidStatusPayloads = @[
+            @"{\"ok\":true,\"request_id\":\"different\",\"payload\":{\"snapshot\":{}}}",
+            @"{\"ok\":true,\"request_id\":\"settings-status\",\"payload\":{}}",
+            @"{\"ok\":true,\"request_id\":\"settings-status\",\"payload\":{\"snapshot\":[]}}",
+            @"{\"ok\":\"true\",\"request_id\":\"settings-status\",\"payload\":{\"snapshot\":{}}}",
+            @"not json",
+        ];
+        for (NSString *payload in invalidStatusPayloads) {
+            NSString *framed = [payload stringByAppendingString:@"\n"];
+            NSData *invalidStatusFrame = ODFrame(framed);
+            server = ODStartServer(&port, statusRequest, invalidStatusFrame.bytes, invalidStatusFrame.length, 0, 0);
+            error = nil;
+            snapshot = [ODSettingsLogClient statusSnapshotWithToken:@"fixture-token" port:port timeout:2.0 error:&error];
+            ODCheck(snapshot == nil && error.code == ODSettingsLogClientErrorInvalidResponse,
+                    @"status.read validates correlation, snapshot shape and JSON success type");
+            ODFinishServer(server, statusRequest);
+        }
 
         uint16_t unused = ODUnusedPort();
         error = nil;

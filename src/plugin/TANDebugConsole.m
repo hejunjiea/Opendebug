@@ -39,6 +39,7 @@
 #import "ODHIDManager.h"
 #import "ODScreenManager.h"
 #import "ODConsoleInternal.h"
+#import "ODByteLineBuffer.h"
 
 // ---- 上一条命令输出缓存（!grep 用） ----
 NSString *tan_lastCmd = nil;
@@ -54,31 +55,44 @@ void tan_resetGrepCache(void) {
     tan_lastCommandOutputTruncated = NO;
 }
 
-void tan_sendRsp(int fd, NSString *msg) {
-    NSLog(@"[TANConsole] >> %@", msg);
+// Wire-only writer shared with the internal RPC path. RPC replies are control
+// traffic, not console history: the five-second status heartbeat must not
+// append a full capability snapshot to syslog/grep on every round trip.
+static void tan_writeResponseFrame(int fd, NSString *msg) {
     if (!msg) return;
+    NSData *frame = [[msg stringByAppendingString:@"\n__ODEBUG_END__\n"]
+        dataUsingEncoding:NSUTF8StringEncoding allowLossyConversion:YES];
+    const uint8_t *cursor = frame.bytes;
+    NSUInteger remaining = frame.length;
+    while (remaining > 0) {
+        ssize_t written = send(fd, cursor, remaining, 0);
+        if (written > 0) {
+            cursor += written;
+            remaining -= (NSUInteger)written;
+            continue;
+        }
+        if (written < 0 && errno == EINTR) continue;
+        break;
+    }
+}
+
+void tan_sendRsp(int fd, NSString *msg) {
+    if (!msg) return;
+    NSLog(@"[TANConsole] >> %@", msg);
     TANREAppendOutput(msg);
-    if (tan_captureCommandOutput && tan_lastCommandOutput) {
-        if (!tan_lastCommandOutputTruncated) {
-            [tan_lastCommandOutput appendFormat:@"%@\n", msg];
-            if (tan_lastCommandOutput.length > tan_lastCommandOutputLimit) {
-                [tan_lastCommandOutput deleteCharactersInRange:
-                    NSMakeRange(tan_lastCommandOutputLimit,
-                                tan_lastCommandOutput.length - tan_lastCommandOutputLimit)];
-                [tan_lastCommandOutput appendString:
-                    @"… (grep 缓存达到 UTF-16 上限，后续输出未缓存)\n"];
-                tan_lastCommandOutputTruncated = YES;
-            }
+    if (tan_captureCommandOutput && tan_lastCommandOutput &&
+        !tan_lastCommandOutputTruncated) {
+        [tan_lastCommandOutput appendFormat:@"%@\n", msg];
+        if (tan_lastCommandOutput.length > tan_lastCommandOutputLimit) {
+            [tan_lastCommandOutput deleteCharactersInRange:
+                NSMakeRange(tan_lastCommandOutputLimit,
+                            tan_lastCommandOutput.length - tan_lastCommandOutputLimit)];
+            [tan_lastCommandOutput appendString:
+                @"… (grep 缓存达到 UTF-16 上限，后续输出未缓存)\n"];
+            tan_lastCommandOutputTruncated = YES;
         }
     }
-    msg = [msg stringByAppendingString:@"\n__ODEBUG_END__\n"];
-    const char *s = [msg UTF8String];
-    size_t len = strlen(s), off = 0;
-    while (off < len) {                       // 循环写，避免大输出只写部分
-        ssize_t w = write(fd, s + off, len - off);
-        if (w <= 0) break;
-        off += (size_t)w;
-    }
+    tan_writeResponseFrame(fd, msg);
 }
 
 NSString *tan_helpText(void) {
@@ -297,7 +311,7 @@ void TANDebugConsoleEvaluateCommand(int fd, NSString *raw) {
     // 内部 RPC：插件承接控制面转发的进程内能力；不写 syslog、不进旧命令输出缓存。
     if ([raw hasPrefix:ODChannelRPCPrefix]) {
         NSString *response = ODPluginHandleRPCCommand(raw);
-        tan_sendRsp(fd, response.length ? response : @"{}");
+        tan_writeResponseFrame(fd, response.length ? response : @"{}");
         return;
     }
 
@@ -380,40 +394,48 @@ __attribute__((constructor)) void TANDebugConsoleStart(void) {
             struct sockaddr_in ca; socklen_t cl = sizeof(ca);
             int c = accept(s, (struct sockaddr *)&ca, &cl);
             if (c < 0) continue;
+            int one = 1;
+            // A console peer may disappear while a large reply is in flight.
+            // Never let that write raise SIGPIPE in SpringBoard.
+            setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one));
             tan_resetGrepCache();
             // 傻瓜式欢迎提示（不关闭连接，客户端先看到再输入）
             const char *welcome = "\033[34mODebug 调试控制台\033[0m: 输入 help 看命令菜单（可连续输入多条）\n";
             write(c, welcome, strlen(welcome));
 
-            // 交互式会话：缓冲累积 + 按行分割，支持连续输入（TCP 分包/多行粘贴也健壮）
-            NSMutableString *accum = [NSMutableString string];
+            // 交互式会话：保留原始字节直到 LF 才解码。TCP 可在任意位置拆包，
+            // 包括中文字或 JSON 注释里的多字节 UTF-8 序列中间；按每个 read
+            // 单独解码会把两块都丢掉，连换行也永远到不了命令分发层。
+            ODByteLineBuffer *inbox = [[ODByteLineBuffer alloc]
+                initWithMaxLineBytes:65536];
             char tmp[4096];
             // 空闲 30 分钟自动断开：本控制台是单线程串行服务，防止一个客户端永久占住 4321
             struct timeval tv = { .tv_sec = 1800, .tv_usec = 0 };
             setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
             while (1) {
                 ssize_t n = read(c, tmp, sizeof(tmp));
+                if (n < 0 && errno == EINTR) continue;
                 if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
                     tan_captureCommandOutput = NO;
                     tan_sendRsp(c, @"会话空闲超时（30 分钟无输入），已断开");
                     break;
                 }
                 if (n <= 0) break;                    // 客户端关闭/出错 → 结束会话
-                // 单行缓冲上限 64KB：防止一直发不带换行的数据把 SpringBoard 内存撑爆
-                if (accum.length > 65536) {
-                    [accum setString:@""];
+                NSUInteger discardedBefore = inbox.discardedLineCount;
+                NSArray<NSData *> *lines =
+                    [inbox appendBytes:(const uint8_t *)tmp length:(NSUInteger)n];
+                if (inbox.discardedLineCount != discardedBefore) {
                     tan_captureCommandOutput = NO;
                     tan_sendRsp(c, @"输入过长（>64KB 无换行），已丢弃该段");
-                    continue;
                 }
-                // 非 UTF-8 字节会让 initWithBytes: 返回 nil，appendString:nil 直接抛异常打死 SpringBoard
-                NSString *chunk = [[NSString alloc] initWithBytes:tmp length:(NSUInteger)n encoding:NSUTF8StringEncoding];
-                if (!chunk) continue;
-                [accum appendString:chunk];
-                NSRange nl;
-                while ((nl = [accum rangeOfString:@"\n"]).location != NSNotFound) {
-                    NSString *line = [accum substringToIndex:nl.location];
-                    [accum deleteCharactersInRange:NSMakeRange(0, nl.location + 1)];
+                for (NSData *frame in lines) {
+                    NSString *line = [[NSString alloc] initWithData:frame
+                                                           encoding:NSUTF8StringEncoding];
+                    if (!line) {
+                        tan_captureCommandOutput = NO;
+                        tan_sendRsp(c, @"输入不是有效的 UTF-8，已丢弃该行（命令未执行）");
+                        continue;
+                    }
                     line = [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
                     if (line.length == 0) continue;
                     NSString *cmd = tan_authParse(line);

@@ -130,3 +130,10 @@
 - 在用户指定的真机上完成首轮升级与回退备份后，发现批次12的 Settings 三个自定义入口存在真实导航缺陷：仅设置 `target = self` 仍停留在根页。最终在 `ODSettingsRootController.m` 中把链接 specifier 标为 `PSLinkCell` 并显式按 `detailControllerClass` 实例化、通过当前 `navigationController` 推入详情页；无详情类时交还父类处理。
 - 采用 `PSLinkCell` 后 Preferences 会在自定义 `ODSettingsLinkCell` 上再装一个系统 chevron，真机出现双箭头。该单元格的 `refreshCellContentsWithSpecifier:` 在父类刷新之后清空原生 `accessoryType`／`accessoryView`，仅保留自绘 chevron 与可用点击区域。新增 `tests/test_batch13_contract.py` 锁定显式导航、空详情回退、全部链接注册与去重 accessory；最终候选在重新加载后的真实 Preferences 进程中确认单箭头、入口可打开和日志页显示。
 - 2026-12-26 的设备结果与尚待验收项目以 `docs/merge/04-progress.md` 及 `13-device-acceptance.md` 为准。台账中的全量真机验收状态保持“已实现待验证”；本次局部 UI、真实文件清理和分享面板结果不替代其余工具、权限、外观与配置写入的验收。
+
+## 11. 批次14 说明：状态发布与设置页刷新（2026-12-26，真机链路已验、矩阵继续）
+
+- 批次13首轮设备日志里的“0/46 可用、未知操作员”不是单纯外观问题。`ODByteLineBuffer` 改为累积原始字节并按 LF 分帧后才校验 UTF-8；控制台逐帧处理、拒绝非法超长帧并保留后续帧，发送端按实际长度写出并启用 `SO_NOSIGPIPE`。这修复了按 4096 字节 `read` 就直接 UTF-8 解码、中文跨分片时丢弃整片和换行的丢命令问题；RPC 内部回复不再写入普通控制台输出或 grep 缓存。
+- `ODDaemonRPC` 维护唯一的运行快照缓存，每 5 秒接受插件确认后更新；`status.read` 只读返回或给出未就绪原因。`ODPluginRPC` 只合并本进程的紧凑能力并返回确认，不碰跨进程偏好；`ODStatusStore` 已删除，旧状态 plist 与实时状态解耦。`ODMCP` 等仍有旧的内环调用点，未把本轮验证扩大为它们全部通过。
+- `ODSettingsLogClient` 扩展带认证、请求 ID 与结构校验的只读快照请求；设置根页和能力页后台查询、主线程应用，generation 丢弃过期回调，沿用三档权限映射。实机根页显示运行中、40/46 可用、手机操作员已加载；等待超过 15 秒再进入仍正确，能力分组显示 14/14 可用。设备内环发布的 98 个唯一能力不等于设置页 46 项目录，不混用口径。
+- 最终真机候选 22,152,628 字节，SHA-256 `032d6a0adf3b58ddabbc5743e9864550382d185d7554a7ca32b9bfb636071f47`。全量离线回归和最终交付范围以 `04-progress.md`、`13-device-acceptance.md` 为准；不提交原始日志、令牌、备份、构建产物或 baseline。

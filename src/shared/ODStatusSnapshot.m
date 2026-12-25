@@ -1,10 +1,5 @@
 #import "ODStatusSnapshot.h"
 
-#import <CoreFoundation/CoreFoundation.h>
-
-NSString * const ODStatusPreferencesDomain = @"com.tanyou.opendebug.status";
-NSString * const ODStatusSnapshotKey = @"snapshot";
-NSString * const ODStatusHeartbeatKey = @"heartbeat";
 const NSTimeInterval ODStatusFreshnessInterval = 15.0;
 
 @implementation ODStatusSnapshot
@@ -134,98 +129,6 @@ const NSTimeInterval ODStatusFreshnessInterval = 15.0;
         [states addObject:@{@"name": name, @"risk": risk, @"state": state}];
     }
     return [states copy];
-}
-
-@end
-
-static NSString *ODStatusJSONStringFromDictionary(NSDictionary<NSString *, id> *dictionary) {
-    NSData *data = [NSJSONSerialization dataWithJSONObject:dictionary ?: @{}
-                                                   options:0
-                                                     error:NULL];
-    if (!data) {
-        return nil;
-    }
-    return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
-}
-
-@implementation ODStatusStore
-
-+ (BOOL)writeDictionary:(NSDictionary<NSString *, id> *)dictionary toDomain:(NSString *)domain {
-    if (domain.length == 0 || ![dictionary isKindOfClass:[NSDictionary class]]) {
-        return NO;
-    }
-    NSString *json = ODStatusJSONStringFromDictionary(dictionary);
-    if (!json) {
-        return NO;
-    }
-    CFStringRef domainRef = (__bridge CFStringRef)domain;
-    CFPreferencesSetAppValue((__bridge CFPropertyListRef)json,
-                             (__bridge CFStringRef)ODStatusSnapshotKey,
-                             domainRef);
-    NSNumber *heartbeat = nil;
-    id rawUpdatedAt = dictionary[@"updated_at"];
-    if ([rawUpdatedAt isKindOfClass:[NSNumber class]]) {
-        heartbeat = rawUpdatedAt;
-    } else {
-        heartbeat = @([[NSDate date] timeIntervalSince1970]);
-    }
-    CFPreferencesSetAppValue((__bridge CFPropertyListRef)heartbeat,
-                             (__bridge CFStringRef)ODStatusHeartbeatKey,
-                             domainRef);
-    return CFPreferencesAppSynchronize(domainRef);
-}
-
-+ (nullable NSDictionary<NSString *, id> *)readDictionaryFromDomain:(NSString *)domain {
-    if (domain.length == 0) {
-        return nil;
-    }
-    CFStringRef domainRef = (__bridge CFStringRef)domain;
-    CFPropertyListRef value = CFPreferencesCopyAppValue(
-        (__bridge CFStringRef)ODStatusSnapshotKey, domainRef);
-    if (!value) {
-        return nil;
-    }
-    id object = CFBridgingRelease(value);
-    NSData *data = nil;
-    if ([object isKindOfClass:[NSString class]]) {
-        data = [(NSString *)object dataUsingEncoding:NSUTF8StringEncoding];
-    } else if ([object isKindOfClass:[NSData class]]) {
-        data = (NSData *)object;
-    }
-    if (!data) {
-        return nil;
-    }
-    id parsed = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
-    if (![parsed isKindOfClass:[NSDictionary class]]) {
-        return nil;
-    }
-    return (NSDictionary<NSString *, id> *)parsed;
-}
-
-+ (BOOL)writeSnapshot:(ODStatusSnapshot *)snapshot toDomain:(NSString *)domain {
-    if (!snapshot) {
-        return NO;
-    }
-    return [self writeDictionary:snapshot.dictionaryRepresentation toDomain:domain];
-}
-
-+ (nullable ODStatusSnapshot *)readSnapshotFromDomain:(NSString *)domain {
-    NSDictionary<NSString *, id> *dictionary = [self readDictionaryFromDomain:domain];
-    return dictionary ? [ODStatusSnapshot snapshotFromDictionary:dictionary] : nil;
-}
-
-+ (void)clearDomain:(NSString *)domain {
-    if (domain.length == 0) {
-        return;
-    }
-    CFStringRef domainRef = (__bridge CFStringRef)domain;
-    CFPreferencesSetAppValue(CFSTR("null"),
-                             (__bridge CFStringRef)ODStatusSnapshotKey,
-                             domainRef);
-    CFPreferencesSetAppValue((__bridge CFPropertyListRef)@0,
-                             (__bridge CFStringRef)ODStatusHeartbeatKey,
-                             domainRef);
-    CFPreferencesAppSynchronize(domainRef);
 }
 
 @end

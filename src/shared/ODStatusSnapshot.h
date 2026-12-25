@@ -2,9 +2,6 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-FOUNDATION_EXPORT NSString * const ODStatusPreferencesDomain;
-FOUNDATION_EXPORT NSString * const ODStatusSnapshotKey;
-FOUNDATION_EXPORT NSString * const ODStatusHeartbeatKey;
 /// 超过该秒数未更新即视为未知。
 FOUNDATION_EXPORT const NSTimeInterval ODStatusFreshnessInterval;
 
@@ -14,8 +11,9 @@ typedef NS_ENUM(NSInteger, ODStatusAvailability) {
     ODStatusAvailabilityNotReady,
 };
 
-/// daemon 维护能力目录 + 心跳，经内部通道交给插件写入
-/// com.tanyou.opendebug.status。设置页根据本对象判断运行中/未就绪/未知。
+/// daemon 独占维护的内存状态：合并守护进程与 SpringBoard 插件的能力，
+/// 并记录插件确认的最新心跳。只经 daemon 的 status.read RPC 读取；
+/// 不跨进程写入偏好，也不依赖 cfprefsd。
 @interface ODStatusSnapshot : NSObject
 
 @property (nonatomic, copy, readonly, nullable) NSDate *updatedAt;
@@ -39,22 +37,9 @@ typedef NS_ENUM(NSInteger, ODStatusAvailability) {
 /// capabilities 里的 risk 取值为 view/control/system；available=false 表示不可用。
 + (NSArray<NSDictionary<NSString *, id> *> *)capabilityStatesForCapabilities:
     (NSArray<NSDictionary<NSString *, id> *> *)capabilities
-                                                                      view:(BOOL)allowView
-                                                                   control:(BOOL)allowControl
-                                                                    system:(BOOL)allowSystem;
-
-@end
-
-/// com.tanyou.opendebug.status 的读写。写入与清理供插件/测试使用；
-/// 业务代码应通过内部通道提交快照，不要各自直接写偏好。
-@interface ODStatusStore : NSObject
-
-+ (BOOL)writeSnapshot:(ODStatusSnapshot *)snapshot toDomain:(NSString *)domain;
-+ (nullable ODStatusSnapshot *)readSnapshotFromDomain:(NSString *)domain;
-
-+ (BOOL)writeDictionary:(NSDictionary<NSString *, id> *)dictionary toDomain:(NSString *)domain;
-+ (nullable NSDictionary<NSString *, id> *)readDictionaryFromDomain:(NSString *)domain;
-+ (void)clearDomain:(NSString *)domain;
+                                                                    view:(BOOL)allowView
+                                                                 control:(BOOL)allowControl
+                                                                  system:(BOOL)allowSystem;
 
 @end
 

@@ -225,4 +225,29 @@ static NSString * _Nullable ODSettingsLogPerform(NSString *command, NSString *to
     return text;
 }
 
++ (NSDictionary<NSString *, id> *)statusSnapshotWithToken:(NSString *)token port:(uint16_t)port
+                                                   timeout:(NSTimeInterval)timeout error:(NSError **)error {
+    NSString *text = ODSettingsLogPerform(
+        @"!__rpc {\"op\":\"status.read\",\"request_id\":\"settings-status\"}",
+        token, port, timeout, error);
+    if (!text) return nil;
+    NSData *data = [text dataUsingEncoding:NSUTF8StringEncoding];
+    id object = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+    NSDictionary *response = [object isKindOfClass:NSDictionary.class] ? object : nil;
+    NSNumber *ok = [response[@"ok"] isKindOfClass:NSNumber.class] ? response[@"ok"] : nil;
+    NSString *requestID = [response[@"request_id"] isKindOfClass:NSString.class]
+        ? response[@"request_id"] : nil;
+    NSDictionary *payload = [response[@"payload"] isKindOfClass:NSDictionary.class]
+        ? response[@"payload"] : nil;
+    NSDictionary *snapshot = [payload[@"snapshot"] isKindOfClass:NSDictionary.class]
+        ? payload[@"snapshot"] : nil;
+    if (!snapshot || !ok || !ok.boolValue || ![requestID isEqualToString:@"settings-status"]) {
+        if (error) *error = ODSettingsLogError(
+            (ok && !ok.boolValue) ? ODSettingsLogClientErrorRejected
+                                  : ODSettingsLogClientErrorInvalidResponse, 0, text);
+        return nil;
+    }
+    return snapshot;
+}
+
 @end

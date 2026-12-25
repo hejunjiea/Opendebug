@@ -18,20 +18,27 @@ class RefactorContract1CTests(unittest.TestCase):
                 self.assertTrue(path.is_file())
                 self.assertLessEqual(len(path.read_text(encoding="utf-8").splitlines()), 800)
 
-    def test_status_heartbeat_is_daemon_owned_and_plugin_writes_snapshot(self):
+    def test_status_heartbeat_is_owned_by_daemon_memory_and_confirmed_by_plugin(self):
         daemon_rpc = (ROOT / "src" / "daemon" / "ODDaemonRPC.m").read_text(encoding="utf-8")
         plugin_rpc = (ROOT / "src" / "plugin" / "ODPluginRPC.m").read_text(encoding="utf-8")
         daemon_main = (ROOT / "src" / "daemon" / "odebugd.m").read_text(encoding="utf-8")
         header = (ROOT / "src" / "daemon" / "ODDaemonInternal.h").read_text(encoding="utf-8")
+        snapshot = (ROOT / "src" / "shared" / "ODStatusSnapshot.m").read_text(encoding="utf-8")
 
         self.assertIn("ODDaemonStatusThread", header)
         self.assertIn("void *ODDaemonStatusThread(void *unused)", daemon_rpc)
         self.assertIn("@\"op\": @\"status.publish\"", daemon_rpc)
         self.assertIn("ODCapabilityRegistry capabilitiesJSON", daemon_rpc)
+        self.assertIn("ODDaemonCacheStatusSnapshot(published.dictionaryRepresentation)", daemon_rpc)
+        self.assertIn("isEqualToString:@\"status.read\"", daemon_rpc)
         self.assertIn("pthread_create(&st, NULL, ODDaemonStatusThread", daemon_main)
         self.assertIn("@\"status.publish\"", plugin_rpc)
-        self.assertIn("ODStatusStore", plugin_rpc)
-        self.assertIn("ODStatusPreferencesDomain", plugin_rpc)
+        self.assertIn("@\"snapshot\": published.dictionaryRepresentation", plugin_rpc)
+        self.assertNotIn("ODStatusStore", plugin_rpc)
+        self.assertNotIn("ODStatusPreferencesDomain", plugin_rpc)
+        self.assertNotIn("CFPreferences", plugin_rpc)
+        self.assertNotIn("ODStatusStore", snapshot)
+        self.assertNotIn("CFPreferences", snapshot)
 
     def test_console_duplicate_commands_forward_to_single_daemon_implementation(self):
         plugin_rpc = (ROOT / "src" / "plugin" / "ODPluginRPC.m").read_text(encoding="utf-8")

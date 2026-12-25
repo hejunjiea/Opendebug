@@ -111,7 +111,9 @@ class SettingsContract1ETests(unittest.TestCase):
     def test_status_logic_preferences_and_three_states(self):
         status = self.read("Settings/ODSettingsStatus.m")
         self.assertIn('@"com.tanyou.opendebug.settings"', status)
-        self.assertIn('@"com.tanyou.opendebug.status"', status)
+        self.assertNotIn('@"com.tanyou.opendebug.status"', status)
+        self.assertNotIn("ODStatusStore", status)
+        self.assertIn("summaryForSnapshotAtDate:", status)
         self.assertIn('static NSString * const ODSettingsDefaultToken = @"opendebug"', status)
         self.assertIn("CFPreferencesSetAppValue", status)
         self.assertIn("CFPreferencesAppSynchronize", status)

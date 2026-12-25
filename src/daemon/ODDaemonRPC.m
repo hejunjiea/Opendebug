@@ -2,13 +2,44 @@
 #import "ODChannel.h"
 #import "ODCapability.h"
 #import "ODRouter.h"
+#import "ODStatusSnapshot.h"
 
-/// 后台管家每 5 秒把能力目录与心跳交给 SpringBoard 侧；由插件写入
-/// com.tanyou.opendebug.status。没有插件时保持静默，由设置页按 15 秒
-/// 新鲜度阈值显示“未知”。
+// The runtime snapshot belongs to the daemon, not to SpringBoard's preferences.
+// Writing another process's preferences from SpringBoard blocked its RPC thread
+// on device. ODDaemonStatusThread refreshes this cache in memory after a
+// successful round-trip to the plugin; Settings reads it through status.read.
+static pthread_mutex_t gODDaemonStatusLock = PTHREAD_MUTEX_INITIALIZER;
+static NSDictionary *gODDaemonStatusSnapshot = nil;
+static NSString *gODDaemonStatusLastError = nil;
+
+static void ODDaemonCacheStatusSnapshot(NSDictionary *snapshot) {
+    if (![snapshot isKindOfClass:NSDictionary.class]) return;
+    NSDictionary *copy = [snapshot copy];
+    pthread_mutex_lock(&gODDaemonStatusLock);
+    gODDaemonStatusSnapshot = copy;
+    pthread_mutex_unlock(&gODDaemonStatusLock);
+}
+
+static NSDictionary * _Nullable ODDaemonCopyCachedStatusSnapshot(void) {
+    pthread_mutex_lock(&gODDaemonStatusLock);
+    NSDictionary *copy = [gODDaemonStatusSnapshot copy];
+    pthread_mutex_unlock(&gODDaemonStatusLock);
+    return copy;
+}
+
+static void ODDaemonRememberStatusError(NSString *message) {
+    NSString *copy = [message copy] ?: @"";
+    pthread_mutex_lock(&gODDaemonStatusLock);
+    gODDaemonStatusLastError = copy;
+    pthread_mutex_unlock(&gODDaemonStatusLock);
+}
+
+/// 后台管家每 5 秒向插件确认能力目录与心跳，再把已确认的快照保存在
+/// 自己的内存中。没有插件时保留旧快照，由设置页按 15 秒新鲜度阈值
+/// 显示“未知”；设置页只读取 daemon 的快照，不在 SpringBoard 写偏好。
 void *ODDaemonStatusThread(void *unused) {
     (void)unused;
-    int lastState = -1;  // -1 未尝试，0 写入失败，1 成功
+    int lastState = -1;  // -1 未尝试，0 刷新失败，1 成功
     for (;;) {
         @autoreleasepool {
             NSMutableArray<NSDictionary<NSString *, id> *> *capabilities =
@@ -29,13 +60,37 @@ void *ODDaemonStatusThread(void *unused) {
                 4321, loadToken(), @{@"op": @"status.publish", @"snapshot": snapshot},
                 3.0, &error);
             BOOL ok = response && [response[@"ok"] boolValue];
+            NSDictionary *payload = [response[@"payload"] isKindOfClass:NSDictionary.class]
+                ? response[@"payload"] : nil;
+            NSDictionary *confirmed = [payload[@"snapshot"] isKindOfClass:NSDictionary.class]
+                ? payload[@"snapshot"] : nil;
+            ODStatusSnapshot *published = confirmed
+                ? [ODStatusSnapshot snapshotFromDictionary:confirmed] : nil;
+            NSString *failure = nil;
+            if (ok && published) {
+                ODDaemonCacheStatusSnapshot(published.dictionaryRepresentation);
+                ODDaemonRememberStatusError(nil);
+            } else if (ok) {
+                // The daemon and tweak ship together. Treat an acknowledgement
+                // without a usable snapshot as a failed refresh rather than
+                // publishing an unverified heartbeat.
+                ok = NO;
+                failure = @"确认响应没有可用快照";
+                ODDaemonRememberStatusError(failure);
+            } else {
+                id responseMessage = response[@"message"];
+                failure = error.localizedDescription
+                    ?: ([responseMessage isKindOfClass:NSString.class] ? responseMessage : nil)
+                    ?: @"插件没有返回可验证的快照";
+                ODDaemonRememberStatusError(failure);
+            }
             if (lastState != (ok ? 1 : 0)) {
                 if (ok) {
-                    applog(@"状态快照已交给插件写入（%lu 项能力）",
-                           (unsigned long)capabilities.count);
+                    applog(@"状态快照已更新（%lu 项能力）",
+                           (unsigned long)published.capabilities.count);
                 } else {
-                    applog(@"状态快照未发布：插件未响应（%@）",
-                           error.localizedDescription ?: response[@"message"] ?: @"unknown");
+                    applog(@"状态快照未更新：插件未返回有效心跳（%@）",
+                           failure ?: @"invalid snapshot");
                 }
                 lastState = ok ? 1 : 0;
             }
@@ -85,6 +140,23 @@ NSString *ODDaemonHandleRPCCommand(NSString *command) {
         NSDictionary *response = ODChannelHandleChunkRequest(request)
             ?: ODRPCFailure(requestID, ODCodeInvalidArgument, @"分块参数无效");
         return ODChannelJSONString(response, NULL) ?: @"{}";
+    }
+
+    if ([operation isEqualToString:@"status.read"]) {
+        NSDictionary *snapshot = ODDaemonCopyCachedStatusSnapshot();
+        ODResult *result = nil;
+        if (snapshot) {
+            result = [ODResult okWithPayload:@{@"snapshot": snapshot} message:@""];
+        } else {
+            pthread_mutex_lock(&gODDaemonStatusLock);
+            NSString *lastError = [gODDaemonStatusLastError copy];
+            pthread_mutex_unlock(&gODDaemonStatusLock);
+            NSString *message = lastError.length
+                ? [NSString stringWithFormat:@"状态快照尚未就绪（%@）", lastError]
+                : @"状态快照尚未就绪";
+            result = [ODResult error:ODCodeUnavailable message:message];
+        }
+        return ODSerializeRPCDictionary(ODChannelResponseWithResult(requestID, result));
     }
 
     if ([operation isEqualToString:@"legacy"]) {

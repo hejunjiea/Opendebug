@@ -45,8 +45,9 @@ NSString *ODPluginHandleRPCCommand(NSString *command) {
         return ODChannelJSONString(response, NULL) ?: @"{}";
     }
     if ([operation isEqualToString:@"status.publish"]) {
-        // daemon 是状态与心跳的唯一维护者；插件只负责把快照写入自己
-        // 用户的偏好域，并补齐只在 SpringBoard 进程里加载的插件能力。
+        // daemon 是状态与心跳的唯一维护者。插件只补齐只在 SpringBoard
+        // 进程里加载的能力并把确认后的快照还给 daemon；绝不在监听线程
+        // 写入另一个用户的偏好域（真机上 cfprefsd 写会阻塞 SpringBoard）。
         NSDictionary *incoming = [request[@"snapshot"] isKindOfClass:NSDictionary.class]
             ? request[@"snapshot"] : nil;
         ODStatusSnapshot *snapshot = incoming
@@ -72,16 +73,30 @@ NSString *ODPluginHandleRPCCommand(NSString *command) {
             [capabilities addObject:item];
             [known addObject:name];
         }
+        // The legacy console transport cannot fetch chunk handles. Publish
+        // only the fields the Settings state model consumes so the reply stays
+        // a small inline frame; never echo full schemas and examples back.
+        NSMutableArray<NSDictionary<NSString *, id> *> *compact =
+            [NSMutableArray arrayWithCapacity:capabilities.count];
+        for (NSDictionary<NSString *, id> *item in capabilities) {
+            if (![item isKindOfClass:NSDictionary.class]) continue;
+            NSString *name = [item[@"name"] isKindOfClass:NSString.class] ? item[@"name"] : nil;
+            if (name.length == 0) continue;
+            NSString *risk = [item[@"risk"] isKindOfClass:NSString.class] ? item[@"risk"] : @"";
+            NSNumber *rawAvailable = [item[@"available"] isKindOfClass:NSNumber.class]
+                ? item[@"available"] : nil;
+            BOOL available = rawAvailable ? rawAvailable.boolValue : YES;
+            [compact addObject:@{@"name": name, @"risk": risk, @"available": @(available)}];
+        }
         ODStatusSnapshot *published = [ODStatusSnapshot
             snapshotWithUpdatedAt:[NSDate date]
-                     capabilities:capabilities
+                     capabilities:compact
                    operatorLoaded:YES
                           version:snapshot.version];
-        BOOL wrote = [ODStatusStore writeSnapshot:published
-                                        toDomain:ODStatusPreferencesDomain];
-        ODResult *result = wrote
-            ? [ODResult okWithPayload:@{@"capabilities": @(capabilities.count)} message:@""]
-            : [ODResult error:ODCodeFailed message:@"状态快照写入偏好失败"];
+        ODResult *result = [ODResult okWithPayload:@{
+            @"capabilities": @(compact.count),
+            @"snapshot": published.dictionaryRepresentation,
+        } message:@""];
         return ODPluginSerializeRPC(ODChannelResponseWithResult(requestID, result));
     }
     if ([operation isEqualToString:@"capabilities.list"]) {
