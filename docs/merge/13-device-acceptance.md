@@ -120,16 +120,25 @@
 - 恢复过程中使用插件本地 `!shot` 写截图、`!tap` 与 URL 打开 Filza，借 USB 转发的既有 SSH 身份只读取回截图、检查进程和安装状态；没有修改默认令牌、业务配置或整机重启。Filza 的 root 安装终端实际执行 `dpkg -i`，重装宿主已核验的最终候选并完成后处理：`/usr/bin/odebugd` 89707 启动，4321/4322/8090 重新监听。
 - 新 daemon 与仍在内存中的旧插件组合时，首次 `status.read` 仍报告“尚未就绪（已收 88 字节）”，`/health` remote 为 0；说明只替换 daemon 还不足以恢复整套服务。随后经旧插件只触发一次 `!safe respring`，SpringBoard 更新为 89833，daemon 89707 保持存活。此时 `status.read ok=true`、内部 98 项、`operator_loaded=true`、version `1.0.203`、快照年龄 0.93 秒；认证 `/health` 为 ok、46 工具＝14 local＋32 remote；`doctor` 三项通过，真实截图为可正常操作的主屏幕。最终源码与回归测试未因恢复操作改动；这次记录同时暴露了回滚后处理需继续修复，安全回滚仍列未通过。
 
+### 回滚后处理修复与加固候选真机复验（2026-12-26）
+
+- **未通过项的根因**：原始回滚归档的数据成员 `usr/bin/odebugd`、`usr/libexec/odebug_rescue_launcher`、`odebug-ensure-safe-marker`、`odebug-rescue` 都是 `0644`。`dpkg` 解包保留权限，设备本地签名只处理签名，不会补可执行位，launchd 因而不能重新启动旧 daemon。原坏归档保留不改，作为根因证据。
+- **修复**：`layout/DEBIAN/postinst` 在签名及 launchd 探测前调用 `ensure_executable()` 恢复包内工具为 `0755`，并用 `-f` 查找实际 `.jbroot` 内的包文件，兼容文件已经落盘但暂时不能执行的情况。重打包工具在临时副本上修正并验证归档，逐成员保留原有内容、符号链接及非可执行权限；默认拒绝覆盖已有回滚包，也不污染源备份。
+- **加固最终候选**：`SKIP_TESTS=1 ./build.sh` exit 0；`packages/com.tanyou.odebug_1.0.203_iphoneos-arm64e.deb` 22,152,984 字节，SHA-256 `184682146f9e9e674dd84e4c126cc30b6a008d9aa0fae53cfa54326101e3c847`，MD5 `9f79b33044974778ecab21f03cded52b`。包内 daemon、救援启动器、两个辅助件及 Settings 均为 `0755`；预检全部通过。修正回滚包 366,884 字节，MD5 `920ac03e709da887ef6cb65e0eaf3325`，宿/设备副本校验相同。
+- **实际修正回滚**：经认证 daemon 安装修正回滚包后，旧 daemon 自动以 PID 90132 启动，4322 恢复监听；无需 Filza 或手动 respring。`!ls` 显示 daemon `755`，旧 daemon、dylib、Settings 三个 MD5 与原始备份清单一致，`doctor` 三项通过。该版本原生没有 MCP 8090 或 `status.read`，所以这些新接口不可用属于版本边界；实测恢复目标是原始安装版本。
+- **恢复并升级最终版**：使用已恢复的旧 daemon 先升级至 `7dc5d201…`，再安装加固候选。加固候选最终 daemon 90474、SpringBoard 90283，4321/4322/8090 开放，`status.read ok=true`、内部 98 能力、操作员已加载、v1.0.203、最后年龄 3.08 秒；认证 health 为 ok、46 工具＝14 local＋32 remote，doctor 三项通过，`dpkg-query` 为 1.0.203。截图和脱敏文本位于本机忽略证据目录；本阶段未整机重启、未手动 respring、默认令牌未改。旧回滚中断账仍保留为历史，最近一次修复往返通过，不外推未完成矩阵。
+
 ## 离线验证
 
 - `python3 -m unittest tests.test_batch13_contract tests.test_batch12_contract tests.test_batch11_contract tests.test_batch7_contract` 已通过；英文适配在批次13合同新增布局与完整短译文断言，定向 `test_batch13_contract` 6 项通过。
 - 导航阶段全量 `./test.sh`：Python 391 项、30 个主机 shell 脚本通过。运行状态修复新增 `tests/test_status_pipeline_contract.py` 5 项、`tests/test_byte_line_buffer.m/.sh` 原始字节分帧测试、Settings 回环客户端快照响应用例；最终一组源码与测试（含更新的回归合同）实跑 `./test.sh` exit 0：Python **396** 项与 30 个主机 shell 脚本通过。之后只同步文档与验收记录，不改写真机候选；提交前再次运行文档合同和全量复核。
 - `SKIP_TESTS=1 ./build.sh`：exit 0，arm64 + arm64e 双架构完成；最终实际包内容与校验值见上表。
 - 英文适配后最终候选：22,151,908 字节，SHA-256 `7dc5d201a7fe9482392e504fd49c515d70a80864ffde51c31bdc408927984af1`，MD5 `a0bdb942c4089107be8efefc6bc2e6be`；全量 `./test.sh` exit 0，Python **397** 项、30 个主机 shell 脚本通过。
+- 回滚加固后最终候选：22,152,984 字节，SHA-256 `184682146f9e9e674dd84e4c126cc30b6a008d9aa0fae53cfa54326101e3c847`，MD5 `9f79b33044974778ecab21f03cded52b`；新增回滚后处理/归档权限两项回归，全量 `./test.sh` exit 0，Python **399** 项、31 个主机 shell 脚本通过，已安装并真机验证自动回滚及恢复最终候选。
 
 ## 尚未完成的验收
 
 - 深浅色、动态字体、增大字体长文、VoiceOver、iPad popover 尚未完整验收；简体、英文、繁体根页及英文/繁体日志页已实机查看，系统已恢复为唯一简体首选。
 - Token 编辑、MCP 开关/端口写入与重启后监听结果、调试目标 App 注入清单修改、安全模式启用恢复、WLAN 鉴权正反例、其他系统的深浅色外观未完成；MCP 默认 8090 的上述已测子集不等同于这些配置场景。
 - 46 项能力逐项实机验证、全量调试/系统管理工具、崩溃/证据导出、大文件传输与 OCR 等没有在本轮全量验收；已验的是状态快照、三态聚合、根页/能力列表显示，以及 MCP 目录、五类只读调用和一个远程点击，不用聚合或抽样成功替代逐项工具调用。
-- 已实际安装备份回滚包，但旧 daemon 未自动恢复、需要 Filza 重装最终候选并 respring 才恢复完整服务；因此“可自动恢复服务的回滚”仍未通过，后续需修回滚后处理并重测。当前设备已恢复为最终候选并运行。
+- 修正回滚包已实际安装并自动恢复原版 daemon，随后可恢复并升级到加固最终候选；批次16的中断记录保留为历史，最近一次连续往返通过。其余外观、配置、安全模式和逐项工具矩阵仍未完成。

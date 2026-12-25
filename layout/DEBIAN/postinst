@@ -30,6 +30,33 @@ fi
 rm -f "$PLIST"
 ln -s "$TARGET" "$PLIST"
 
+# A backup/rollback package can be rebuilt from regular files with the
+# executable bits omitted. dpkg preserves archive modes, and ldid only signs
+# the bytes: it does not make a non-executable binary launchable. Restore the
+# modes of the package's own executables before any -x probe, signing or
+# launchd registration. Never chmod the preference plist or a symlink target.
+ensure_executable() {
+    executable_path=$1
+    [ -f "$executable_path" ] || return 0
+    if [ -x "$executable_path" ]; then
+        return 0
+    fi
+    if chmod 0755 "$executable_path"; then
+        echo "odebugd: restored executable mode on $executable_path" >&2
+        return 0
+    fi
+    echo "odebugd: could not restore executable mode on $executable_path" >&2
+    return 1
+}
+
+for package_executable in \
+    /var/jb/usr/libexec/odebug-ensure-safe-marker \
+    /var/jb/usr/libexec/odebug-rescue \
+    /var/jb/usr/libexec/odebug_rescue_launcher \
+    /var/jb/usr/bin/odebugd; do
+    ensure_executable "$package_executable" || true
+done
+
 # 安全模式标记软链：注入器检查 <jbroot>/basebin/.safe_mode，但 basebin 是 root:wheel 0755 ⇒ mobile 写不了。
 # 实测注入器**跟随软链**（悬空软链 = 不生效 = 正常注入），所以软链到 mobile 可写的 /var/mobile/.eksafemode：
 # SpringBoard 侧创建/删除该文件即可进出安全模式，无需 root 组件。
@@ -62,7 +89,7 @@ case "$ACTIVE_JBROOT" in
         ACTIVE_JBROOT=
         for candidate in /private/var/containers/Bundle/Application/.jbroot-* \
                          /var/containers/Bundle/Application/.jbroot-*; do
-            if [ -x "$candidate/usr/bin/odebugd" ]; then
+            if [ -f "$candidate/usr/bin/odebugd" ]; then
                 ACTIVE_JBROOT=$candidate
                 break
             fi
@@ -70,6 +97,13 @@ case "$ACTIVE_JBROOT" in
         ;;
 esac
 if [ -n "$ACTIVE_JBROOT" ]; then
+    for package_executable in \
+        "$ACTIVE_JBROOT/usr/libexec/odebug-ensure-safe-marker" \
+        "$ACTIVE_JBROOT/usr/libexec/odebug-rescue" \
+        "$ACTIVE_JBROOT/usr/libexec/odebug_rescue_launcher" \
+        "$ACTIVE_JBROOT/usr/bin/odebugd"; do
+        ensure_executable "$package_executable" || true
+    done
     # ProgramArguments 不能依赖 /var/jb：roothide 的随机 jbroot、launchdhook 沙盒和普通
     # root daemon 都可能看不到这个兼容路径。把同一个 helper 固定到真实 /var/mobile 路径。
     for rescue_file in \
@@ -123,6 +157,7 @@ sign_for_launchd() {
     sign_bin=$1
     sign_ent=$2
     sign_name=$3
+    ensure_executable "$sign_bin" || return 1
     if [ ! -x "$LDID" ]; then
         echo "odebugd: ldid is missing; cannot sign $sign_name" >&2
         return 1
