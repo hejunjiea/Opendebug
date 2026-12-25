@@ -1,19 +1,20 @@
-# 任务计划：批次 9 旧控制台输入命令与重复实现清理
+# 任务计划：批次 10 证据导出可靠性加固
 
 ## 目标
-对照重构方案 v3 的完成标准，补齐 4321 控制台缺失的文本/按键输入（与 MCP 共用 `input_text`/`press_key`），删除插件侧已收敛的重复命令实现，并给出 v3 完成度评估；离线测试、构建与快照交付。
+在不改变现有 `odebug_mobile.py` 命令与输出兼容性的前提下，让离线证据包可防复用、可校验、可原子发布，并把证据写入失败如实反映到命令退出码；全量离线测试、文档、快照与提交推送。
 
 ## 步骤与状态
-- [x] 审计 v3 现状：结构与模板/构建脚本齐全；设置页七文件 + AltList；控制台缺 `!text/!key`；插件侧残留 `tan_cmd_safe/ps/ls/cat/sys` 与 `tan_listProcesses` 死实现；`Settings` 无本地化资源；`ODMCP.m` 791 行；3 个动态调试文件超过 800 行。
-- [x] `ODConsoleInput.m`：新增 `ODConsoleRunInputCapability`（经 `ODRouter sharedRouter` 同步执行、`ODEntryConsole`、15s 超时）与 `tan_cmd_text`（`!text`/`!type`，保留文本原空格，不自动回车）、`tan_cmd_key`（`!key`，裁剪首尾空白）。
-- [x] `ODConsoleInternal.h` 声明；`TANDebugConsole.m` 分派与帮助两行；`ODConsoleCapabilities.m` 三条 `OD_LEGACY`（`!text`/`!type`/`!key`）。
-- [x] 删除 `ODConsoleInspect.m` 的 `tan_cmd_safe/ps/ls/cat/sys` 与 `ODConsoleRuntime.m` 的 `tan_listProcesses`（含头文件声明），进程列表唯一实现留在 odebugd `allProcs`，`!ps` 经 `ODPluginForwardCanonicalCommand` 转发 4322。
-- [x] `tools/odebug_mobile.py`：新增 `text`/`key` 子命令（中文帮助；`text` 拒绝 `\r`/`\n`/NUL；`key` 拒绝空白；`✅` 开头返回 0）。
-- [x] 测试：新增 `tests/test_batch9_contract.py`（8 项）；`tests/test_odebug_mobile.py` 增 2 项；更新 `tests/test_debug_console_process_listing.py`（改为校验 daemon `allProcs` 与转发）与 `tests/test_odebug_evidence.py`（子命令清单与 text/key 帮助）。
-- [x] 全量 `./test.sh`：Python 350 项 OK、27 个主机 shell 脚本全部通过。
-- [x] `SKIP_TESTS=1 ./build.sh`：成功；核对 deb 大小/SHA-256、包内符号/字面量/权限、确认重复符号已消失。
-- [x] 文档：README 命令表与 5.6 客户端表、tools/README、台账旧控制台行与批次9说明、04-progress 顶部批次9段、planning 三文件。
-- [x] 快照 `OpenDebug-9-src.tar.gz`、`OpenDebug-9-src-sha256.txt` 与 snapshots/README 索引；中文交付（含 v3 完成度评估）。
+- [x] 审计 `tools/odebug_evidence.py` 与 `odebug_mobile.py`：现有实现直接写非空目录、封存后仍可追加、无内容哈希清单、`export_zip` 直接覆盖目标、`finalize` OSError 被 `main` 吞掉而返回命令自身的 0。
+- [x] 目录防复用：只接受新目录或空目录；普通文件/非空目录直接报错且不写任何文件；封存后 `_require_open` 拒绝追加与重复封存。
+- [x] 内容封存：`finalize()` 原子写 `integrity/checksums.json`（`results/`、`logs/`、`screenshots/` 全部文件的 bytes + SHA-256），`manifest.json` 的 `groups.integrity` 登记清单自身哈希与条目数；`token_included` 恒为 false。
+- [x] 校验器：`verify_evidence_directory`、`verify_evidence_zip`、`verify_evidence` 与 CLI `verify <目录或 ZIP>`；检测内容/大小变化、缺失、未登记文件、符号链接、越界路径、清单/manifest 篡改。
+- [x] ZIP：先校验源目录，写临时包并自检全部受管条目与元数据，通过后 `os.replace` 原子替换；失败清理临时并保留旧包。
+- [x] `odebug_mobile.py`：`_finalize_evidence` 返回非零并传播到 `main` 退出码。
+- [x] 测试：新增 `tests/test_evidence_integrity.py`（9 项）与 `tests/test_batch10_contract.py`（7 项）；更新 batch8/9 合同测试的台账状态断言。
+- [x] 全量 `./test.sh`：Python 368 项 OK，27 个主机 shell 脚本通过，exit 0。
+- [x] 文档：`README.md` 5.6、`tools/README.md`、`docs/merge/01-tool-ledger.md` 批次10说明与状态、`docs/merge/04-progress.md` 顶部批次10段、本计划与发现/进度。
+- [x] 生成快照 `OpenDebug-10-src.tar.gz`（1770 项，36704900 字节，SHA-256 `ae2a1784…48e6`）、`OpenDebug-10-src-sha256.txt`（99 个 `src/` 文件全 OK）并更新 `docs/merge/snapshots/README.md`。
+- [ ] 提交本批变更并推送 `origin/main`。
 
 ## 约束
-不连手机、不安装/重载、不动 FLEX、默认令牌保持 `opendebug`、不提交/推送。
+不连手机、不安装/重载、不动 FLEX、默认令牌保持 `opendebug`；本批原生源码不变，沿用批次9 deb。

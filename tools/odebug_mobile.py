@@ -628,12 +628,18 @@ def build_parser():
 def _finalize_evidence(recorder, args, exit_code, error_text):
     try:
         recorder.finalize(exit_code=exit_code, error=error_text)
-        print("证据已保存: %s" % recorder.directory)
-        if args.evidence_zip:
-            archive = recorder.export_zip(args.evidence_zip)
-            print("证据压缩包: %s" % archive)
     except OSError as error:
         print("odebug_mobile: 证据写入失败: %s" % error, file=sys.stderr)
+        return exit_code if exit_code != 0 else 1
+    print("证据已保存: %s" % recorder.directory)
+    if args.evidence_zip:
+        try:
+            archive = recorder.export_zip(args.evidence_zip)
+        except OSError as error:
+            print("odebug_mobile: 证据压缩包写入失败: %s" % error, file=sys.stderr)
+            return exit_code if exit_code != 0 else 1
+        print("证据压缩包: %s" % archive)
+    return exit_code
 
 
 def main(argv=None):
@@ -657,15 +663,14 @@ def main(argv=None):
             raise ODebugError("debug token is required: pass --token or set ODEBUG_TOKEN")
         client = MobileClient(args, recorder=recorder)
         exit_code = int(args.func(client, args) or 0)
-        return exit_code
     except (ODebugError, OSError, ValueError) as error:
         error_text = str(error)
         exit_code = 1
         print("odebug_mobile: %s" % error, file=sys.stderr)
-        return 1
     finally:
         if recorder is not None:
-            _finalize_evidence(recorder, args, exit_code, error_text)
+            exit_code = _finalize_evidence(recorder, args, exit_code, error_text)
+    return exit_code
 
 
 if __name__ == "__main__":

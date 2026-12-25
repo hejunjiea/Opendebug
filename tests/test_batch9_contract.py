@@ -143,7 +143,7 @@ class Batch9ContractTests(unittest.TestCase):
         self.assertIn("## 6. 批次9 说明（2026-12-26）", self.ledger)
         self.assertIn("`!text <文本>`（别名 `!type`）", self.ledger)
         self.assertIn("`tools/odebug_mobile.py` 新增 `text` / `key` 子命令", self.ledger)
-        self.assertRegex(self.ledger, r"\| 旧控制台 `odebug\.sh` \|.*\| 进行中 \|")
+        self.assertRegex(self.ledger, r"\| 旧控制台 `odebug\.sh` \|.*\| 已实现待验证 \|")
 
 
 if __name__ == "__main__":

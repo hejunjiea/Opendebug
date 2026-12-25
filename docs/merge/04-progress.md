@@ -1,5 +1,30 @@
 # 执行进度
 
+## 10 证据导出可靠性加固：防复用、SHA-256 封存、ZIP 自检与原子发布（2026-12-26，离线完成）
+
+状态：离线测试通过；仅主机端 Python 标准库工具与测试、文档变更（`src/` 与原生二进制无变化，沿用批次9的 deb 产物 `12f20443…64b4d6`）；未连接手机、未安装、未重载；FLEX 未接入，默认令牌未改。
+
+### 已完成
+
+- **证据目录防复用**：`EvidenceRecorder` 初始化时只接受不存在的目录（创建）或空目录；目的路径为非空目录或普通文件时直接报错，不写入、不覆盖任何已有证据。封存后拒绝继续追加命令、添加检查、修改身份、写截图或重复封存。
+- **内容封存清单**：`finalize()` 在写完 `results/results.json` 与日志后，计算 `results/`、`logs/`、`screenshots/` 下全部受管文件的字节数与 SHA-256，原子写出 `integrity/checksums.json`，并在 `manifest.json` 的 `groups.integrity` 登记清单自身哈希与条目数；校验时同时比对目录内清单与 manifest 登记值，可发现清单或 manifest 的篡改。
+- **事后校验**：新增 `verify_evidence_directory`、`verify_evidence_zip`、`verify_evidence` 与 CLI `python3 tools/odebug_evidence.py verify <证据目录或 ZIP>`；校验列出缺失文件、未登记文件、大小/哈希变化、符号链接、越界路径与清单不一致，通过时打印“证据完整性校验通过”返回 0，发现问题以非零退出。
+- **ZIP 自检与原子发布**：`export_zip` 先校验已封存目录，再写入同目录临时 ZIP 并调用 `verify_evidence_zip` 自检全部受管条目，通过后 `os.replace` 原子替换目标文件；源目录被改动、自检失败或磁盘写入失败时清理临时文件并返回非零，已有旧压缩包不受影响。
+- **客户端退出码**：`odebug_mobile.py` 的 `_finalize_evidence` 在证据写入或打包失败时返回非零并将错误透传到进程退出码，不再被命令成功结果掩盖。
+- **文档与合同**：更新 `README.md` 5.6 节、`tools/README.md`、`docs/merge/01-tool-ledger.md` 批次8/9 行状态与 `## 7. 批次10 说明`；新增 `tests/test_evidence_integrity.py`（9 项：非空目录拒绝、封存后拒绝修改、内容/缺失/多文件/符号链接/清单篡改、归档条目篡改、源目录被改动保留旧包、替换失败清理临时文件、CLI 非零传播）与 `tests/test_batch10_contract.py`（7 项）；更新 `tests/test_batch8_contract.py`、`tests/test_batch9_contract.py` 状态断言。
+
+### 验证结果
+
+- 定向 `python3 -m unittest tests.test_evidence_integrity tests.test_batch10_contract tests.test_batch8_contract tests.test_batch9_contract tests.test_odebug_evidence tests.test_odebug_mobile`：54 项通过。
+- 全量 `./test.sh` exit 0：Python 368 项通过；27 个主机 shell 测试全部通过（含 `MCP_ADAPTER_OK`、`MCP_TRANSFER_OK`、`PREFERENCES_OK`、AX 155、OCR 115/34、daemon process 49/file 56/log 81/install 111）。
+- `python3 tools/odebug_mobile.py doctor --help` 输出中文分组帮助。`python3 tools/odebug_evidence.py verify` 无参数时输出用法并以状态 2 退出（符合合同测试）。
+- 本批只改 `tools/odebug_evidence.py`、`tools/odebug_mobile.py`、测试与文档；已提交的原生 deb（批次9）保持不变。
+
+### 尚未做 / 下一批
+
+- 真机验收：`doctor`、`text`/`key` 输入、证据包采集与事后 `verify` 实机走查；留待后续确认。
+- 重构方案 v3 主干剩余：真机回归与验收、多语言资源（en/zh-Hans/zh-Hant）、日志导出/清理界面、`ODMCP.m`（791 行）进一步拆分为薄协议入口、三个动态调试文件超过 800 行；FLEX 为可选扩展未接入。
+
 ## 9 旧控制台输入命令与重复实现清理（2026-12-26，离线完成）
 
 状态：离线测试、离线构建通过；未连接手机、未安装、未重载；FLEX 未接入，默认令牌未改。本批是重构方案 v3 的收尾补强：补齐 4321 控制台缺失的文本/按键输入，并删掉插件侧已收敛的重复命令实现。

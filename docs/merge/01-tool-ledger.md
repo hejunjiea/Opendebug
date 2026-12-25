@@ -82,8 +82,8 @@
 | `mcp-root` / `mcp-roothelper` | ios-mcp 根目录 | 仅保留合并后仍需要的提权辅助；未验证能力不默认启用 | 未开始 |
 | `mcp-ldid` / ldid（AGPL-3.0） | ios-mcp `third_party/ldid/` | 仅在与签名校验绕过无关、确需的授权流程中保留；否则不随合并包分发 | 未开始 |
 | AppSync / appinst / `mcp-appinst`（GPL-3.0-or-later） | ios-mcp `AppSync/` | 签名校验绕过路径不迁入；对应辅助件不随合并包分发 | 受限（范围差异） |
-| 电脑工具 `odebug_mobile.py` | OpenDebug `tools/` | 批次8：全部子命令中文帮助；新增只读 `doctor` 连接检查（4321 `!screen`/`!hid status`、4322 `!ps odebugd`，中文通过/失败结论）；全局 `--evidence-dir`/`--evidence-zip` 经 `tools/odebug_evidence.py` 导出分组证据包（身份/结果/日志/截图，AUTH 与令牌自动脱敏，`token_included=false`）；截图/点击/滑动等原有命令与输出格式保持不变。尚未完成：控制台 HID 文本输入命令，待插件侧接入后补电脑端子命令 | 进行中 |
-| 旧控制台 `odebug.sh` | OpenDebug 根目录 | 保留，作为高级入口；批次9：4321 控制台补 `!text`/`!type`/`!key` 输入命令（经 `ODRouter` 调用 `input_text`/`press_key`）；插件侧重复的 `!ps/!ls/!cat/!sys/!safe` 旧实现已删除，统一转发 4322 | 进行中 |
+| 电脑工具 `odebug_mobile.py` | OpenDebug `tools/` | 批次8：全部子命令中文帮助；新增只读 `doctor` 连接检查（4321 `!screen`/`!hid status`、4322 `!ps odebugd`，中文通过/失败结论）；全局 `--evidence-dir`/`--evidence-zip` 经 `tools/odebug_evidence.py` 导出分组证据包（身份/结果/日志/截图，AUTH 与令牌自动脱敏，`token_included=false`）；批次9：新增 `text`/`key` 电脑端子命令；批次10：证据目录防复用、`integrity/checksums.json` SHA-256 封存、ZIP 自检与原子发布、证据失败返回非零、`verify` 目录/ZIP 事后校验；截图/点击/滑动等原有命令与输出格式保持不变。真机 `doctor` 与证据包验收另行确认 | 已实现待验证 |
+| 旧控制台 `odebug.sh` | OpenDebug 根目录 | 保留，作为高级入口；批次9：4321 控制台补 `!text`/`!type`/`!key` 输入命令（经 `ODRouter` 调用 `input_text`/`press_key`）；插件侧重复的 `!ps/!ls/!cat/!sys/!safe` 旧实现已删除，统一转发 4322；真机输入验收另行确认 | 已实现待验证 |
 | 许可证与归属 | ios-mcp `THIRD_PARTY_NOTICES.md`、`LICENSE`、`NOTICE`；OpenDebug 无顶层 LICENSE | 已产出 `docs/merge/02-licenses.md`；OCR 模型/运行时许可随包 stage（`tools/stage_ocr_worker.sh`），不把整个仓库称为统一许可 | 已实现待验证 |
 
 ## 4. 去重记号
@@ -104,3 +104,9 @@
 - 电脑端 `tools/odebug_mobile.py` 新增 `text` / `key` 子命令：`text` 保留原文空格与中文、拒绝换行/回车/NUL；`key` 拒绝空白；成功以 `✅` 开头返回 0，否则返回 1。
 - 删除插件侧已收敛的重复实现：`tan_cmd_safe/ps/ls/cat/sys` 与 `tan_listProcesses`；进程列表唯一实现为 odebugd `allProcs`，控制台 `!ps` 经 `ODPluginForwardCanonicalCommand` 原样转发 4322（`!ls/!cat/!sys/!plist/!safe` 同路径）。
 - 离线合同测试与主机工具测试覆盖；真机中文/emoji 输入、特殊按键与焦点输入验收留待后续确认。
+
+## 7. 批次10 说明（2026-12-26）
+
+- `tools/odebug_evidence.py` 仍只依赖 Python 标准库：证据目录必须是新目录或空目录，非空目录直接拒绝且不改写其中文件；封存后拒绝继续追加、修改身份或重复 `finalize`。
+- 封存写出 `integrity/checksums.json`，逐文件登记 `results/`、`logs/`、`screenshots/` 的字节数与 SHA-256；`manifest.json` 的 `groups.integrity` 登记清单自身哈希与条目数。事后可用 `python3 tools/odebug_evidence.py verify <目录或 ZIP>` 校验内容变化、缺失、未登记受管文件、符号链接、越界路径与清单篡改。
+- `--evidence-zip` 先校验源目录，再写入临时文件并自检全部受管条目，通过后原子替换目标文件；源目录被改动、自检失败或磁盘写入失败时返回非零，已有旧压缩包保持不变，临时文件清理。该机制用于发现封存后改动，不是数字签名。

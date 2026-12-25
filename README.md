@@ -503,7 +503,7 @@ python3 tools/odebug_mobile.py --token <令牌> shot --out before.jpg
 python3 tools/odebug_mobile.py --token <令牌> tap 180 277 --verify
 ```
 
-**分组证据导出**：全局选项 `--evidence-dir <目录>` 会把本轮操作写入固定分组；`--evidence-zip <文件.zip>` 在本轮结束时再打包成单个压缩包（需同时给出 `--evidence-dir`）：
+**分组证据导出**：全局选项 `--evidence-dir <目录>` 会把本轮操作写入固定分组，目录必须是新目录或空目录（已有内容时直接报错且不改写已有文件）；`--evidence-zip <文件.zip>` 在本轮结束时再打包成单个压缩包（需同时给出 `--evidence-dir`）：
 
 | 分组 | 位置 | 内容 |
 |------|------|------|
@@ -511,8 +511,18 @@ python3 tools/odebug_mobile.py --token <令牌> tap 180 277 --verify
 | 结果 | `results/results.json`、`results/commands.jsonl` | 退出码、每条命令的通道/耗时/是否成功、`doctor`/`smoke`/`--verify` 的检查项 |
 | 日志 | `logs/console.log`、`logs/daemon.log` | 经脱敏的 4321/4322 命令与响应记录 |
 | 截图 | `screenshots/NNN-<标签>.jpg` | `shot` 截图，以及 `--verify` 的 `before`/`after` 两张截图与 SHA-256 |
+| 完整性 | `integrity/checksums.json` | 上述受管证据文件的字节数与 SHA-256；`manifest.json` 的 `groups.integrity` 再登记清单自身的 SHA-256 与条目数 |
 
 证据目录与压缩包只使用 Python 标准库写入；令牌只从 `--token` 或 `ODEBUG_TOKEN` 读取，`AUTH <令牌>` 前缀与独立的令牌串在写入前统一替换为 `***`，`manifest.json` 中 `token_included` 恒为 `false`。不要把令牌本身写进命令历史、脚本或证据目录里的自定义文件名。`doctor` 为只读命令，不会点击、注入或修改手机状态。
+
+**封存与校验**：一轮结束时 `finalize` 先计算 `results/`、`logs/`、`screenshots/` 的清单，再以原子替换写入 `manifest.json`，之后记录器拒绝继续追加或重复封存。`--evidence-zip` 会先校验源目录，再写入同目录临时文件并校验压缩包内每个受管条目的字节数与 SHA-256，全部通过后才原子替换目标文件；源目录被改动、自检失败或磁盘写入失败时命令返回非零，已有旧压缩包不受影响。缺少文件、多出未登记的受管文件、符号链接、大小或内容变化、清单被改动都会使校验失败。事后可单独校验目录或压缩包：
+
+```bash
+python3 tools/odebug_evidence.py verify /path/to/evidence-run
+python3 tools/odebug_evidence.py verify /path/to/evidence-run.zip
+```
+
+校验通过输出“证据完整性校验通过”并返回 0；发现问题逐条列出并以非零退出。校验用于发现目录封存后的改动，不是数字签名，也不替代对截图内容和脱敏范围的检查。
 
 ### 6. 查看任意 App 的视图树 / 最上层控制器（跨进程）
 

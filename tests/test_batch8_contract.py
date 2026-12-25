@@ -20,7 +20,7 @@ class Batch8ContractTests(unittest.TestCase):
         cls.ledger = (ROOT / "docs" / "merge" / "01-tool-ledger.md").read_text(encoding="utf-8")
 
     def test_files_exist_and_are_stdlib_only(self):
-        allowed = {"hashlib", "json", "re", "time", "zipfile", "pathlib"}
+        allowed = {"hashlib", "json", "os", "re", "sys", "time", "zipfile", "pathlib"}
         tree = ast.parse(self.evidence)
         imported = set()
         for node in ast.walk(tree):
@@ -127,11 +127,12 @@ class Batch8ContractTests(unittest.TestCase):
         row = [line for line in self.ledger.splitlines() if line.startswith("| 电脑工具 `odebug_mobile.py`")]
         self.assertEqual(len(row), 1)
         self.assertIn("批次8", row[0])
-        self.assertIn("进行中", row[0])
+        self.assertIn("已实现待验证", row[0])
         self.assertIn("doctor", row[0])
         self.assertIn("odebug_evidence.py", row[0])
         self.assertIn("token_included=false", row[0])
-        self.assertIn("尚未完成", row[0])
+        self.assertIn("批次10", row[0])
+        self.assertIn("verify", row[0])
         self.assertIn("## 5. 批次8 说明", self.ledger)
 
     def test_host_tests_cover_recorder_doctor_and_verify(self):
