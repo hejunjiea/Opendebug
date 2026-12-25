@@ -353,6 +353,23 @@ static ODResult *ODCap_set_brightness(NSDictionary<NSString *, id> *p, ODRequest
 }
 
 static id ODDaemonAVSystemController(void) {
+    // AVSystemController lives in Celestial (a dyld-cache framework on current
+    // iOS). The daemon only links Foundation, so objc_getClass returns nil
+    // until that image is loaded even though the public SDK lookups appear
+    // valid at compile time. Load the owning frameworks lazily once; an
+    // already-loaded image makes dlopen a refcount-only operation.
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        if (!objc_getClass("AVSystemController")) {
+            dlopen("/System/Library/PrivateFrameworks/Celestial.framework/Celestial", RTLD_LAZY | RTLD_GLOBAL);
+        }
+        if (!objc_getClass("AVSystemController")) {
+            dlopen("/System/Library/Frameworks/AVFAudio.framework/AVFAudio", RTLD_LAZY | RTLD_GLOBAL);
+        }
+        if (!objc_getClass("AVSystemController")) {
+            dlopen("/System/Library/Frameworks/AVFoundation.framework/AVFoundation", RTLD_LAZY | RTLD_GLOBAL);
+        }
+    });
     Class cls = objc_getClass("AVSystemController");
     if (!cls || ![cls respondsToSelector:@selector(sharedAVSystemController)]) return nil;
     return ((id (*)(id, SEL))objc_msgSend)((id)cls, @selector(sharedAVSystemController));
@@ -365,16 +382,24 @@ static ODResult *ODCap_get_volume(NSDictionary<NSString *, id> *p, ODRequest *re
     if (!controller || ![controller respondsToSelector:selector]) {
         return [ODResult error:ODCodeUnavailable message:@"AVSystemController getVolume:forCategory: unavailable"];
     }
-    float volume = 0;
+    float volume = NAN;
     float *volumePointer = &volume;
     NSString *category = @"Audio/Video";
     NSMethodSignature *signature = [controller methodSignatureForSelector:selector];
+    if (!signature) return [ODResult error:ODCodeUnavailable message:@"AVSystemController getVolume signature unavailable"];
     NSInvocation *invocation = [NSInvocation invocationWithMethodSignature:signature];
     invocation.target = controller;
     invocation.selector = selector;
     [invocation setArgument:&volumePointer atIndex:2];
     [invocation setArgument:&category atIndex:3];
     [invocation invoke];
+    BOOL ok = NO;
+    if (strcmp(signature.methodReturnType, @encode(BOOL)) == 0) {
+        [invocation getReturnValue:&ok];
+    }
+    if (!ok || !isfinite(volume)) {
+        return [ODResult error:ODCodeFailed message:@"AVSystemController getVolume returned NO or non-finite value"];
+    }
     NSDictionary *payload = @{@"volume": @(MAX(0.0f, MIN(1.0f, volume)))};
     return [ODResult okWithPayload:payload message:ODDaemonJSONText(payload)];
 }
@@ -396,6 +421,7 @@ static ODResult *ODCap_set_volume(NSDictionary<NSString *, id> *p, ODRequest *re
     float volume = (float)level;
     NSString *category = @"Audio/Video";
     NSMethodSignature *signature = [controller methodSignatureForSelector:selector];
+    if (!signature) return [ODResult error:ODCodeUnavailable message:@"AVSystemController setVolumeTo signature unavailable"];
     NSInvocation *invocation = [NSInvocation invocationWithMethodSignature:signature];
     invocation.target = controller;
     invocation.selector = selector;

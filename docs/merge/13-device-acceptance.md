@@ -114,6 +114,13 @@
 - 点击真实的“執行日誌”进入详情页，标题、右上“匯出”、底部红色“清理日誌”均为繁体；页面加载实时 `OpenDebug log export` 文本与受管文件分节，没有为验收触发导出或清理。
 - 验收后通过系统设置重新排列简体中文为首选、删除临时繁體中文并完成确认。截图复查语言列表只剩“简体中文”；最终 odebugd PID 87435 持续、SpringBoard 88659；`status.read ok=true`、98 项能力、`operator_loaded=true`、version `1.0.203`、年龄 2.56 秒。没有改业务开关、默认令牌或安装另一候选；语言重建由系统设置自然触发，未整机重启。
 
+### AX 元素查询、音量读取与最终候选（2026-12-26 续验）
+
+- `ODAXRuntime` 改为保留可用框架镜像并从同一句柄绑定核心传输与私有自动化握手，保留受限回退与诊断计数。最终源码重建后包 22,159,012 字节，SHA-256 `3cff818807431a56735136a9efb098e0a97cc329689d768f6ec404b3aa17f539`、MD5 `677b785a2913cd0765760d8e684fe36f`；最终包经设备安装、仅安全重建 SpringBoard 后 daemon 92698、SpringBoard 92811，随后启动 Preferences 新 PID 92829。
+- 经认证 MCP 真正调用：`get_ui_elements` 返回 `coverage=complete/nodeCount=89/visitedCount=89/missingFrames=0` 的可读设置元素树；`get_element_at_point(125,275)` 命中“插件”；`wait_for_element("插件")` 约 99ms 正向找到；`tap_element("插件",index=0)` 点中 390×49 行并实际进入插件列表，`wait_for_element("AppData")` 找到，截图验证；`ocr_screen` 约 1.5 秒识别 34–36 段，`get_screen_info`、亮度/音量读取、`list_running_apps`、`get_app_info`、`list_dir` 均返回有效结构。`get_volume=0.5` 同时验证延迟加载音量修复。
+- 限制与反例：辅助功能首次启用即时查询曾返回 -25215，等待后连续查询成功；最终重装启动 Preferences 后首次查询已成功。对 SpringBoard 无可用前台 AX PID 的情况返回明确身份错误，不伪造结果。当前 AX 文本节点仍标为 `element/clickable=false`，按标签但非仅 clickable 的点击可用，语义分类偏保守。`run_command("id")` 在系统管理关闭时返回“当前权限开关不允许此操作”，保留门控且未改开关。一次 `tap_element("设置",0)` 命中全屏根节点误导航到无关详情页，随后仅触摸返回，无开关写入。未逐一调用全部46项，不把本轮成功外推。
+- 离线：`SKIP_TESTS=1 ./build.sh` exit 0。全量 `./test.sh` 最初传输大包用例瞬态失败，孤立重跑通过；第二次全量 exit 0：Python **402**，30 个主机 shell。原始截图/响应只在忽略的证据目录，不入库。
+
 ### 实际回滚往返与最终版本恢复（2026-12-26）
 
 - 为验证备份恢复可用，而不是只核验归档内容，将已安装的最终候选和备份回滚包暂存到设备临时目录，核对宿主／设备副本哈希后，用已认证的 daemon `!dpkg` 安装回滚包。安装请求后连接中断，只有空换行返回；随后 4322 与 8090 拒绝连接，插件普通命令因无法转发只返回连接失败，等待后 `!ps odebugd` 仍为 0 条、没有自动恢复守护。SpringBoard 之后自然重建，载入旧插件；旧插件本地帮助和本地只读命令可用，但没有新版的 `!text`、`!key`、`!get` 命令。故此次实际回滚**没有通过“安装后自动恢复完整服务”的验收**，不能把备份包存在或 dpkg 返回当作无中断回滚。

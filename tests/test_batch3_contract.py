@@ -148,11 +148,30 @@ class Batch3AXContractTests(unittest.TestCase):
             "AXUIElementCopyAttributeValue",
             "AXUIElementCopyMultipleAttributeValues",
             "AXUIElementSetMessagingTimeout",
-            "AXFrontBoardFocusedAppPID",
+            "__AXSetRequestingClient",
+            "_AXAddAssociatedPid",
+            "_AXIsPidAssociated",
+            "_AXIsPidAssociatedWithDisplayType",
             "_AXSApplicationAccessibilityEnabled",
             "_AXSVoiceOverTouchUsageConfirmed",
         ):
             self.assertIn(symbol, runtime)
+        # The no-argument FrontBoard C function returned garbage on iOS
+        # 17.2.1. The focused SBApplication owns a typed processState.pid.
+        self.assertNotIn("AXFrontBoardFocusedAppPID", runtime)
+        self.assertIn('ODAXObject(front, @"processState")', runtime)
+        self.assertIn('ODAXIntegerPID(ODAXObject(front, @"processState"), @"pid")', runtime)
+        self.assertIn("signature.numberOfArguments != 2", runtime)
+        self.assertIn("AX.setRequestingClient(2)", runtime)
+        self.assertIn("ODAXAssociateRemotePID(pid)", runtime)
+        # Private automation symbols are not guaranteed to be in RTLD_DEFAULT.
+        # Keep and search explicitly opened accessibility images as fallback.
+        self.assertIn("#import <mach-o/dyld.h>", runtime)
+        self.assertIn("dlsym(ODAXHandles[i], name)", runtime)
+        self.assertIn("RTLD_GLOBAL | RTLD_NOLOAD", runtime)
+        self.assertIn("_AXSetRequestingClient", runtime)
+        self.assertIn("Bind the core transport and its private automation handshake", runtime)
+        self.assertIn("ODAXBoundHandle = chosen + 1", runtime)
         for attr in ("@2001", "@2003", "@2004", "@2006", "@5019", "@5003", "@5001"):
             self.assertIn(attr, runtime)
         self.assertNotIn("@import UIKit", runtime)

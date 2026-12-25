@@ -23,6 +23,7 @@
 #import <dispatch/dispatch.h>
 #import <objc/message.h>
 #import <dlfcn.h>
+#import <mach-o/dyld.h>
 #import <math.h>
 #import <string.h>
 #import <unistd.h>
@@ -41,46 +42,113 @@ typedef struct {
     CFTypeID (*valueTypeID)(void);
     int (*valueGetType)(CFTypeRef);
     bool (*valueGetValue)(CFTypeRef, int, void *);
-    pid_t (*focusedPID)(void);
     BOOL (*applicationEnabled)(void);
     void (*setApplicationEnabled)(BOOL);
     BOOL (*usageConfirmed)(void);
     void (*setUsageConfirmed)(BOOL);
     BOOL (*voiceOverEnabled)(void);
+    void (*setRequestingClient)(uint32_t);
+    void (*addAssociatedPid)(pid_t, pid_t, int);
+    BOOL (*isPidAssociated)(pid_t);
+    BOOL (*isPidAssociatedWithDisplayType)(pid_t, int);
 } ODAXSymbols;
 static ODAXSymbols AX;
+static void *ODAXHandles[32];
+static NSUInteger ODAXHandleCount;
+static NSUInteger ODAXBoundHandle;
 // Process-wide ownership; accessed only on main, shared by all backend instances.
 static NSUInteger AXUsers;
 static BOOL AXOwnApplication, AXOwnUsage;
 
+static void *ODAXDlsym(void *handle, const char *name, const char *alternate) {
+    void *p = handle ? dlsym(handle, name) : NULL;
+    return p ?: ((handle && alternate) ? dlsym(handle, alternate) : NULL);
+}
 static void *ODAXSymbol(const char *name, const char *alternate) {
-    void *p = dlsym(RTLD_DEFAULT, name);
-    return p ?: (alternate ? dlsym(RTLD_DEFAULT, alternate) : NULL);
+    void *p = ODAXDlsym(RTLD_DEFAULT, name, alternate);
+    for (NSUInteger i = 0; !p && i < ODAXHandleCount; i++) {
+        p = dlsym(ODAXHandles[i], name);
+        if (!p && alternate) p = dlsym(ODAXHandles[i], alternate);
+    }
+    return p;
+}
+static void ODAXKeepHandle(void *handle) {
+    if (!handle) return;
+    for (NSUInteger i = 0; i < ODAXHandleCount; i++) {
+        if (ODAXHandles[i] == handle) return;
+    }
+    if (ODAXHandleCount < 32) ODAXHandles[ODAXHandleCount++] = handle;
 }
 static void ODAXLoad(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        // dlopen install names directly: dyld-cache images need not exist on disk.
-        for (NSString *path in @[@"/System/Library/PrivateFrameworks/AXRuntime.framework/AXRuntime",
-                                @"/System/Library/PrivateFrameworks/AXFrontBoardUtils.framework/AXFrontBoardUtils",
-                                @"/System/Library/PrivateFrameworks/AccessibilityUtilities.framework/AccessibilityUtilities",
-                                @"/usr/lib/libAccessibility.dylib"]) {
-            dlopen(path.UTF8String, RTLD_LAZY | RTLD_GLOBAL);
+        // RTLD_DEFAULT alone misses this runtime's private automation handshake.
+        // Bind against accessibility images explicitly as well as promoting them.
+        NSArray<NSString *> *paths = @[
+            @"/System/Library/Frameworks/ApplicationServices.framework/Frameworks/HIServices.framework/HIServices",
+            @"/System/Library/PrivateFrameworks/AXRuntime.framework/AXRuntime",
+            @"/System/Library/Frameworks/Accessibility.framework/Accessibility",
+            @"/System/Library/PrivateFrameworks/Accessibility.framework/Accessibility",
+            @"/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices",
+            @"/System/Library/Frameworks/HIServices.framework/HIServices",
+            @"/System/Library/PrivateFrameworks/AXFrontBoardUtils.framework/AXFrontBoardUtils",
+            @"/System/Library/PrivateFrameworks/AccessibilityUtilities.framework/AccessibilityUtilities",
+            @"/usr/lib/libAccessibility.dylib"
+        ];
+        for (NSString *path in paths) {
+            ODAXKeepHandle(dlopen(path.UTF8String, RTLD_NOW | RTLD_GLOBAL));
         }
-        AX.createApplication = ODAXSymbol("AXUIElementCreateApplication", "_AXUIElementCreateAppElementWithPid");
-        AX.copyValue = ODAXSymbol("AXUIElementCopyAttributeValue", NULL);
-        AX.copyValues = ODAXSymbol("AXUIElementCopyMultipleAttributeValues", NULL);
-        AX.setTimeout = ODAXSymbol("AXUIElementSetMessagingTimeout", NULL);
+        for (uint32_t i = 0; i < _dyld_image_count(); i++) {
+            const char *image = _dyld_get_image_name(i);
+            if (!image) continue;
+            NSString *name = [[NSString stringWithUTF8String:image] lowercaseString];
+            if (![name containsString:@"hiservices"] && ![name containsString:@"applicationservices"] &&
+                ![name containsString:@"accessibility"] && ![name containsString:@"axruntime"]) continue;
+            void *handle = dlopen(image, RTLD_NOW | RTLD_GLOBAL | RTLD_NOLOAD);
+            if (!handle) handle = dlopen(image, RTLD_NOW | RTLD_GLOBAL);
+            ODAXKeepHandle(handle);
+        }
+        // Bind the core transport and its private automation handshake from
+        // the same accessibility image, rather than mixing public wrappers
+        // with private client/association state from unrelated loaders.
+        NSUInteger scoreBest = 0, chosen = ODAXHandleCount;
+        for (NSUInteger i = 0; i < ODAXHandleCount; i++) {
+            void *h = ODAXHandles[i];
+            NSUInteger score = ODAXDlsym(h, "AXUIElementCreateApplication", "_AXUIElementCreateAppElementWithPid") ? 1 : 0;
+            score += ODAXDlsym(h, "AXUIElementCopyAttributeValue", NULL) ? 1 : 0;
+            score += ODAXDlsym(h, "__AXSetRequestingClient", "_AXSetRequestingClient") ? 2 : 0;
+            score += ODAXDlsym(h, "_AXAddAssociatedPid", NULL) ? 1 : 0;
+            if (score > scoreBest) { scoreBest = score; chosen = i; }
+        }
+        if (chosen < ODAXHandleCount) {
+            void *h = ODAXHandles[chosen];
+            ODAXBoundHandle = chosen + 1;
+            AX.createApplication = ODAXDlsym(h, "AXUIElementCreateApplication", "_AXUIElementCreateAppElementWithPid");
+            AX.copyValue = ODAXDlsym(h, "AXUIElementCopyAttributeValue", NULL);
+            AX.copyValues = ODAXDlsym(h, "AXUIElementCopyMultipleAttributeValues", NULL);
+            AX.setTimeout = ODAXDlsym(h, "AXUIElementSetMessagingTimeout", NULL);
+            AX.setRequestingClient = ODAXDlsym(h, "__AXSetRequestingClient", "_AXSetRequestingClient");
+            AX.addAssociatedPid = ODAXDlsym(h, "_AXAddAssociatedPid", NULL);
+            AX.isPidAssociated = ODAXDlsym(h, "_AXIsPidAssociated", NULL);
+            AX.isPidAssociatedWithDisplayType = ODAXDlsym(h, "_AXIsPidAssociatedWithDisplayType", NULL);
+        }
+        if (!AX.createApplication) AX.createApplication = ODAXSymbol("AXUIElementCreateApplication", "_AXUIElementCreateAppElementWithPid");
+        if (!AX.copyValue) AX.copyValue = ODAXSymbol("AXUIElementCopyAttributeValue", NULL);
+        if (!AX.copyValues) AX.copyValues = ODAXSymbol("AXUIElementCopyMultipleAttributeValues", NULL);
+        if (!AX.setTimeout) AX.setTimeout = ODAXSymbol("AXUIElementSetMessagingTimeout", NULL);
         AX.elementTypeID = ODAXSymbol("AXUIElementGetTypeID", NULL);
         AX.valueTypeID = ODAXSymbol("AXValueGetTypeID", NULL);
         AX.valueGetType = ODAXSymbol("AXValueGetType", NULL);
         AX.valueGetValue = ODAXSymbol("AXValueGetValue", NULL);
-        AX.focusedPID = ODAXSymbol("AXFrontBoardFocusedAppPID", NULL);
         AX.applicationEnabled = ODAXSymbol("_AXSApplicationAccessibilityEnabled", "__AXSApplicationAccessibilityEnabled");
         AX.setApplicationEnabled = ODAXSymbol("_AXSApplicationAccessibilitySetEnabled", "__AXSApplicationAccessibilitySetEnabled");
         AX.usageConfirmed = ODAXSymbol("_AXSVoiceOverTouchUsageConfirmed", "__AXSVoiceOverTouchUsageConfirmed");
         AX.setUsageConfirmed = ODAXSymbol("_AXSVoiceOverTouchSetUsageConfirmed", "__AXSVoiceOverTouchSetUsageConfirmed");
         AX.voiceOverEnabled = ODAXSymbol("_AXSVoiceOverTouchEnabled", "__AXSVoiceOverTouchEnabled");
+        if (!AX.setRequestingClient) AX.setRequestingClient = ODAXSymbol("__AXSetRequestingClient", "_AXSetRequestingClient");
+        if (!AX.addAssociatedPid) AX.addAssociatedPid = ODAXSymbol("_AXAddAssociatedPid", NULL);
+        if (!AX.isPidAssociated) AX.isPidAssociated = ODAXSymbol("_AXIsPidAssociated", NULL);
+        if (!AX.isPidAssociatedWithDisplayType) AX.isPidAssociatedWithDisplayType = ODAXSymbol("_AXIsPidAssociatedWithDisplayType", NULL);
     });
 }
 
@@ -90,6 +158,7 @@ static void ODAXLoad(void) {
 @property BOOL finished;
 @property (strong) id result;
 @property (copy) NSString *error;
+@property (copy) NSString *diagnostic;
 @property NSTimeInterval deadline;
 @end
 @implementation ODAXCall
@@ -107,24 +176,57 @@ static id ODAXObject(id object, NSString *name) {
     if (signature.numberOfArguments != 2 || signature.methodReturnType[0] != '@') return nil;
     return ((id (*)(id, SEL))objc_msgSend)(object, sel);
 }
-static pid_t ODAXFrontmostPID(void) {
-    pid_t pid = AX.focusedPID ? AX.focusedPID() : 0;
-    if (pid > 0) return pid;
+static pid_t ODAXIntegerPID(id object, NSString *name) {
+    SEL sel = NSSelectorFromString(name);
+    if (!object || ![object respondsToSelector:sel]) return 0;
+    NSMethodSignature *signature = [object methodSignatureForSelector:sel];
+    if (signature.numberOfArguments != 2 || signature.methodReturnLength > sizeof(long long) ||
+        !strchr("iIqQ", signature.methodReturnType[0])) return 0;
+    long long raw = 0;
+    NSInvocation *invocation = [NSInvocation invocationWithMethodSignature:signature];
+    invocation.target = object;
+    invocation.selector = sel;
+    [invocation invoke];
+    [invocation getReturnValue:&raw];
+    return raw > 0 && raw <= 999999 ? (pid_t)raw : 0;
+}
+static pid_t ODAXFrontmostPID(NSString **diagnostic) {
+    // The FrontBoard focused-PID C function returned garbage on iOS 17.2.1.
+    // Use the focused SBApplication object instead: its processState.pid
+    // accessor has a normal Objective-C int signature.
     id app = ODAXObject(NSClassFromString(@"UIApplication"), @"sharedApplication");
     id front = ODAXObject(app, @"_accessibilityFrontMostApplication");
-    for (NSString *name in @[@"processIdentifier", @"pid"]) {
-        SEL sel = NSSelectorFromString(name);
-        NSMethodSignature *signature = [front methodSignatureForSelector:sel];
-        if (![front respondsToSelector:sel] || signature.numberOfArguments != 2 ||
-            signature.methodReturnLength != sizeof(pid_t) ||
-            !strchr("iI", signature.methodReturnType[0])) continue;
-        pid = ((pid_t (*)(id, SEL))objc_msgSend)(front, sel);
-        if (pid > 0) return pid;
+    pid_t pid = ODAXIntegerPID(front, @"processIdentifier");
+    if (pid <= 0) pid = ODAXIntegerPID(front, @"pid");
+    if (pid <= 0) pid = ODAXIntegerPID(ODAXObject(front, @"processState"), @"pid");
+    NSString *source = pid > 0 ? @"SBApplication.processState.pid" : @"unavailable";
+    if (pid <= 0) {
+        Class workspaceClass = NSClassFromString(@"LSApplicationWorkspace");
+        id workspace = ODAXObject((id)workspaceClass, @"defaultWorkspace");
+        front = ODAXObject(workspace, @"frontmostApplication");
+        pid = ODAXIntegerPID(front, @"processIdentifier");
+        if (pid <= 0) pid = ODAXIntegerPID(front, @"pid");
+        if (pid <= 0) pid = ODAXIntegerPID(ODAXObject(front, @"processState"), @"pid");
+        if (pid > 0) source = @"LSApplicationWorkspace.frontmostApplication";
     }
-    return 0; // Never invent SpringBoard/getpid as a foreground-app identity.
+    if (diagnostic) *diagnostic = source;
+    return pid; // Never invent SpringBoard/getpid as a foreground-app identity.
+}
+static void ODAXAssociateRemotePID(pid_t remote) {
+    if (!AX.addAssociatedPid || !AX.isPidAssociated || remote <= 0) return;
+    pid_t local = getpid();
+    BOOL remoteAny = AX.isPidAssociated(remote);
+    BOOL localAny = AX.isPidAssociated(local);
+    BOOL remoteMain = AX.isPidAssociatedWithDisplayType ? AX.isPidAssociatedWithDisplayType(remote, 1) : remoteAny;
+    BOOL localMain = AX.isPidAssociatedWithDisplayType ? AX.isPidAssociatedWithDisplayType(local, 1) : localAny;
+    if (!remoteMain) AX.addAssociatedPid(local, remote, 1);
+    if (!localMain) AX.addAssociatedPid(remote, local, 1);
+    if (!remoteAny) AX.addAssociatedPid(local, remote, 0);
+    if (!localAny) AX.addAssociatedPid(remote, local, 0);
 }
 static id ODAXCopy(ODAXElementRef element, CFStringRef attribute, ODAXError *status) {
     CFTypeRef value = NULL;
+    if (AX.setRequestingClient) AX.setRequestingClient(2);
     ODAXError code = AX.copyValue(element, attribute, &value);
     if (status) *status = code;
     if (code != 0) { if (value) CFRelease(value); return nil; }
@@ -360,15 +462,18 @@ static NSString *ODAXType(id value) {
 }
 - (NSArray *)childrenFor:(ODAXElementRef)element known:(BOOL *)known call:(ODAXCall *)call {
     *known = NO;
+    NSMutableString *diagnostic = [NSMutableString string];
     for (id key in @[@5001, @"AXChildren", @"AXWindows"]) {
         if (ODAXExpired(call)) return nil;
         ODAXError status = -25200;
         CFStringRef attribute = [key isKindOfClass:NSNumber.class] ?
             (CFStringRef)(uintptr_t)[key unsignedIntValue] : (__bridge CFStringRef)key;
         id value = ODAXCopy(element, attribute, &status);
+        [diagnostic appendFormat:@"%@=%@(%d);", key, NSStringFromClass([value class]), status];
         if (status == 0 && [value isKindOfClass:NSArray.class]) { *known = YES; return value; }
         if (status == -25212) *known = YES; // Explicit kAXErrorNoValue, not unsupported.
     }
+    call.diagnostic = diagnostic;
     return *known ? @[] : nil;
 }
 - (NSArray<NSDictionary *> *)elementsWithMaxDepth:(NSUInteger)depth error:(NSString **)error {
@@ -384,10 +489,24 @@ static NSString *ODAXType(id value) {
         [self record:@{@"screen_bounds": @{@"x": @(screenBounds.origin.x),
                       @"y": @(screenBounds.origin.y), @"width": @(screenBounds.size.width),
                       @"height": @(screenBounds.size.height)}}];
-        pid_t pid = ODAXFrontmostPID();
-        if (pid <= 0 || ODAXExpired(call)) { call.error = @"Frontmost AX application identity unknown"; return; }
+        NSString *identityDiagnostic = nil;
+        pid_t pid = ODAXFrontmostPID(&identityDiagnostic);
+        [self record:@{@"frontmost_pid": @(pid), @"frontmost_pid_source": identityDiagnostic ?: @""}];
+        if (pid <= 0 || ODAXExpired(call)) {
+            call.error = [NSString stringWithFormat:@"Frontmost AX application identity unknown (%@)",
+                          identityDiagnostic ?: @"no source"];
+            return;
+        }
+        // Match XCTest's automation client before creating the remote element.
+        // Attribute copies renew it as well (see ODAXCopy).
+        if (AX.setRequestingClient) AX.setRequestingClient(2);
+        ODAXAssociateRemotePID(pid);
         ODAXElementRef root = AX.createApplication(pid);
         if (!root) { call.error = @"AX application root unavailable"; return; }
+        NSString *context = [NSString stringWithFormat:@"pid=%d source=%@ client=%d associate=%d associated=%d bind=%lu/%lu",
+                             pid, identityDiagnostic ?: @"unknown", AX.setRequestingClient != NULL,
+                             AX.addAssociatedPid != NULL, AX.isPidAssociated ? AX.isPidAssociated(pid) : 0,
+                             (unsigned long)ODAXBoundHandle, (unsigned long)ODAXHandleCount];
         id rootObject = CFBridgingRelease(root);
         NSMutableArray *queue = [NSMutableArray arrayWithObject:@[rootObject, @0]];
         NSMutableArray *nodes = [NSMutableArray array];
@@ -409,7 +528,11 @@ static NSString *ODAXType(id value) {
             NSDictionary *values = [self valuesFor:element call:call];
             BOOL childrenKnown = NO;
             NSArray *children = [self childrenFor:element known:&childrenKnown call:call];
-            if (!childrenKnown) { failure = @"AX child coverage unknown"; break; }
+            if (!childrenKnown) {
+                failure = [NSString stringWithFormat:@"AX child coverage unknown (%@; %@)",
+                           call.diagnostic ?: @"no attributes", context];
+                break;
+            }
             NSString *label = ODAXString(values[@2001]);
             NSString *value = ODAXString(values[@2006]);
             NSString *identifier = ODAXString(values[@5019]);
