@@ -1,5 +1,13 @@
 # 执行进度
 
+## 19 真机验收续：AX 语义分类与按角色操作闭环（2026-12-26）
+
+- **语义缺陷**：上一候选虽能查询和点按，但 88 个节点的 `type` 均为 `element`、`clickable=false`；原因是运行时只在旧数值类型表中查 @5003，而 iOS 17 真机实际返回 `PSTableCell`、`PSSwitchTableCell`、`UISwitch`、`_UITableCellAccessoryButton` 等类名。仅增加别名会误把全屏根节点和文本当按钮，不能解决可操作性和安全选点。
+- **实现与合同**：`ODAXSession.h/.m` 集中实现数值兼容、常见 AX 前缀归一及类名精确/后缀识别，覆盖 button、cell、switch、textField/secureTextField、slider、picker、segmentedControl、radioButton、checkBox；`ODAXRuntime.m` 在构造节点时用同一分类设置可点击性，宿主紧凑归一化识别旧客户端给出的 `control` 或缓存布尔值。普通容器、分隔线、图像、静态标签及显式 `clickable=false` 不被提升；标签后缀只描述候选语义，不等同于已启用或点击必有反应。新增纯宿主回归覆盖 iOS 类名、优先级、文本/容器反例、旧数值类型和显式布尔，扩展 AX 运行时合同。
+- **真机实测**：`SKIP_TESTS=1 ./build.sh` exit 0；最终候选 22,160,724 字节，SHA-256 `d325544aead8cfd5ca07f27ad3b4aaa26185ea54bbe1b0d160cfab845abdfff2`，MD5 `a8f18a7de82ab3405ca5954ce204b366`。经认证上传和安装后 daemon 93957，一次 `!safe respring` 后 SpringBoard 94076，`doctor` 三项通过。MCP `launch_app com.apple.Preferences` 确认为前台；预热后 `get_ui_elements(clickable_only=true)` 返回 28 个全部 `control/clickable=true` 的节点：14 个表格/账户行、1 个原生 `UISwitch`、13 个 cell accessory；不再混入全屏根节点、UILabel、窗口或分隔线。`get_element_at_point(215,276.83)` 命中的是 390×49“插件”行；`wait_for_element("AppData",role="control")` 在根页正确报未找到，`tap_element("插件",role="control",index=0)` 仅匹配 1 项并点行中心进入插件列表，随后同角色等待“AppData”约 78ms 命中；截图确认列表并恢复设置根页，未改任何开关。
+- **证据边界**：启动 Preferences 后首个立即查询曾返回 91 个节点，其中 12 个 `PSTableCell` 的标签为空（账户行仍为 `APPLE_ACCOUNT`），后续稳定查询返回完整标签（约 28 个可操作控件），表明 AX 服务元数据仍可能冷启动延迟；该次证据不被算作完整标签验收。`get_volume` 等上轮实测保留，本轮没有新验配置文件写入、深浅色全页、字号、VoiceOver、安全模式和剩余工具。
+- **离线交付**：全量 `./test.sh` exit 0：Python **402**、31 个主机 shell；其中 AX 宿主测试 192 个断言，新增原生类型/显式布尔/角色过滤用例。真机候选由同一最终源码重建，文档同步不改写二进制；未提交原始设备响应、截图或现场令牌。
+
 ## 18 真机验收续：AX 自动绑定、音量读取与最终候选复验（2026-12-26）
 
 - **AX 修复**：`ODAXRuntime` 加载时保留可用的辅助功能框架句柄，从同一镜像绑定核心传输及私有自动化握手；补充静态合同覆盖 Mach-O/dyld 扫描与回退。真机证明 `get_ui_elements`、`get_element_at_point`、`wait_for_element`、`tap_element` 与 `ocr_screen` 都经 MCP 实际返回有效结果，其中元素点击确实从设置根页进入插件列表，另以远程触摸恢复根页。

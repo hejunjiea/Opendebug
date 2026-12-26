@@ -189,6 +189,12 @@ class Batch3AXContractTests(unittest.TestCase):
         self.assertIn("if (!AX.applicationEnabled())", runtime)
         self.assertIn("@\"partial\"", runtime)
         self.assertIn("MIN(depth, (NSUInteger)64)", runtime)
+        # Raw AX types on iOS 17 expose UIKit class names rather than only the legacy numeric enum.
+        # Runtime classification is shared with the host-tested session normalizer.
+        self.assertIn('#import "ODAXSession.h"', runtime)
+        self.assertIn("ODAXClassifyElementType(values[@5003])", runtime)
+        self.assertIn("if (ODAXElementTypeIsClickable(type)) node[@\"clickable\"] = @YES;", runtime)
+        self.assertNotIn("static NSString *ODAXType(id value)", runtime)
 
     def test_session_and_tools_enforce_cancel_bounds_and_honest_results(self):
         tools = self.read("src/plugin/ODAXTools.m")

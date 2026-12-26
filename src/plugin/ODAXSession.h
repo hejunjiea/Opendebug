@@ -7,6 +7,8 @@ NS_ASSUME_NONNULL_BEGIN
 FOUNDATION_EXPORT NSArray<NSDictionary *> *ODAXCompactElements(NSArray<NSDictionary *> *nodes, NSDictionary *bounds);
 FOUNDATION_EXPORT NSArray<NSDictionary *> *ODAXMatchingElements(NSArray<NSDictionary *> *elements, NSDictionary *params);
 FOUNDATION_EXPORT NSDictionary *ODAXElementSummary(NSDictionary *element);
+FOUNDATION_EXPORT NSString *ODAXClassifyElementType(id _Nullable value);
+FOUNDATION_EXPORT BOOL ODAXElementTypeIsClickable(NSString * _Nullable type);
 
 @interface ODAXSession : NSObject
 + (instancetype)sharedSession;

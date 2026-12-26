@@ -19,6 +19,7 @@
  * SOFTWARE.
  */
 #import "ODAXRuntime.h"
+#import "ODAXSession.h"
 #import <CoreGraphics/CoreGraphics.h>
 #import <dispatch/dispatch.h>
 #import <objc/message.h>
@@ -285,19 +286,6 @@ static BOOL ODAXScreenBounds(CGRect *bounds) {
     *bounds = rect;
     return YES;
 }
-static NSString *ODAXType(id value) {
-    if ([value isKindOfClass:NSNumber.class]) {
-        // XCUIElementType raw values; preserve unrecognized values separately.
-        return @{@9: @"button", @10: @"radioButton", @13: @"checkBox", @40: @"switch",
-                 @48: @"textField", @49: @"secureTextField", @51: @"slider",
-                 @52: @"picker", @54: @"segmentedControl"}[value] ?: @"element";
-    }
-    NSString *text = ODAXString(value);
-    if (!text.length) return @"element";
-    if ([text hasPrefix:@"AX"]) text = [text substringFromIndex:2];
-    return text.length ? text : @"element";
-}
-
 @interface ODAXRuntime ()
 @property BOOL active; // Main-thread only.
 @property (strong) NSMutableDictionary *state; // Guarded by @synchronized(self).
@@ -541,7 +529,7 @@ static NSString *ODAXType(id value) {
             if (label.length || value.length || identifier.length || (hasFrame && cursor != 1)) {
                 if (!hasFrame) missingFrames++;
                 else {
-                    NSString *type = ODAXType(values[@5003]);
+                    NSString *type = ODAXClassifyElementType(values[@5003]);
                     NSMutableOrderedSet *aliases = [NSMutableOrderedSet orderedSet];
                     for (NSString *text in @[label ?: @"", value ?: @"", identifier ?: @""])
                         if (text.length) [aliases addObject:text];
@@ -554,9 +542,7 @@ static NSString *ODAXType(id value) {
                     if ([values[@2004] isKindOfClass:NSNumber.class]) node[@"traits"] = values[@2004];
                     else node[@"traitsKnown"] = @NO;
                     if (values[@5003]) node[@"rawType"] = ODAXString(values[@5003]) ?: @"unknown";
-                    if ([@[@"button", @"radioButton", @"checkBox", @"switch", @"textField",
-                           @"secureTextField", @"slider", @"picker", @"segmentedControl"]
-                         containsObject:type]) node[@"clickable"] = @YES;
+                    if (ODAXElementTypeIsClickable(type)) node[@"clickable"] = @YES;
                     [nodes addObject:node];
                 }
             }

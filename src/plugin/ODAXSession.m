@@ -3,6 +3,36 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <math.h>
 
+NSString *ODAXClassifyElementType(id value) {
+    if ([value isKindOfClass:NSNumber.class]) {
+        // Legacy numeric contract. Native AX attributes can instead expose a UIKit class name.
+        return @{@9: @"button", @10: @"radioButton", @13: @"checkBox", @40: @"switch",
+                 @48: @"textField", @49: @"secureTextField", @51: @"slider",
+                 @52: @"picker", @54: @"segmentedControl"}[value] ?: @"element";
+    }
+    if (![value isKindOfClass:NSString.class]) return @"element";
+    NSString *name = [value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if ([name hasPrefix:@"AX"] && name.length > 2) name = [name substringFromIndex:2];
+    if (!name.length) return @"element";
+    if (ODAXElementTypeIsClickable(name)) return name;
+    // A native class-name hint, not a promise that the element is enabled or that an action has an effect.
+    // Check the more specific suffixes before generic containers such as _UITableViewCellSeparatorView.
+    if ([name hasSuffix:@"Cell"]) return @"cell";
+    if ([name hasSuffix:@"Button"]) return @"button";
+    if ([name hasSuffix:@"SecureTextField"]) return @"secureTextField";
+    if ([name hasSuffix:@"TextField"] || [name hasSuffix:@"SearchField"]) return @"textField";
+    if ([name hasSuffix:@"SegmentedControl"]) return @"segmentedControl";
+    if ([name hasSuffix:@"Slider"]) return @"slider";
+    if ([name isEqual:@"UISwitch"] || [name hasSuffix:@"Switch"]) return @"switch";
+    if ([name isEqual:@"UIPickerView"] || [name isEqual:@"UIPicker"]) return @"picker";
+    return @"element";
+}
+
+BOOL ODAXElementTypeIsClickable(NSString *type) {
+    return [@[@"button", @"radioButton", @"checkBox", @"switch", @"textField", @"secureTextField",
+              @"slider", @"picker", @"segmentedControl", @"cell"] containsObject:type ?: @""];
+}
+
 static BOOL ODAXReadRect(id object, CGRect *out) {
     if (![object isKindOfClass:[NSDictionary class]]) return NO;
     double v[4]; NSArray *keys = @[@"x", @"y", @"width", @"height"];
@@ -32,8 +62,12 @@ NSArray<NSDictionary *> *ODAXCompactElements(NSArray<NSDictionary *> *nodes, NSD
             for (id value in node[@"aliases"]) if ([value isKindOfClass:[NSString class]] && [value length] && ![texts containsObject:value]) [texts addObject:value];
         }
         node[@"text"] = texts.firstObject ?: @""; node[@"aliases"] = texts;
-        NSString *type = node[@"type"];
-        if (![type isEqual:@"control"] && ![type isEqual:@"element"]) type = [node[@"clickable"] boolValue] ? @"control" : @"element";
+        NSString *declaredType = node[@"type"];
+        NSString *type = declaredType;
+        if (![type isEqual:@"control"] && ![type isEqual:@"element"]) {
+            BOOL actionable = node[@"clickable"] ? [node[@"clickable"] boolValue] : ODAXElementTypeIsClickable(ODAXClassifyElementType(declaredType));
+            type = actionable ? @"control" : @"element";
+        }
         node[@"type"] = type;
         if (!node[@"clickable"]) node[@"clickable"] = @([type isEqual:@"control"]);
         [node removeObjectForKey:@"visible_rect"]; [node removeObjectForKey:@"tap_point"];

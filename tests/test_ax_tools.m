@@ -117,6 +117,48 @@ static void testCompactAndMatch(void) {
     for (NSDictionary *item in ODAXCompactElements(bad, rect(0, 0, 100, 200))) expect(item[@"tap_point"] == nil, @"malformed geometry has no tap point");
 }
 
+static void testNativeTypeClassification(void) {
+    expect([ODAXClassifyElementType(@9) isEqual:@"button"], @"legacy numeric button remains mapped");
+    expect([ODAXClassifyElementType(@48) isEqual:@"textField"], @"legacy numeric text-field contract remains stable");
+    expect([ODAXClassifyElementType(@999) isEqual:@"element"], @"unknown numeric type degrades conservatively");
+    expect([ODAXClassifyElementType(nil) isEqual:@"element"], @"missing native type degrades conservatively");
+    expect([ODAXClassifyElementType(@YES) isEqual:@"element"], @"boolean is not treated as a native type");
+    expect([ODAXClassifyElementType(@"UISwitch") isEqual:@"switch"], @"UIKit switch identified");
+    expect([ODAXClassifyElementType(@"_UITableCellAccessoryButton") isEqual:@"button"], @"table accessory button identified");
+    expect([ODAXClassifyElementType(@"PSTableCell") isEqual:@"cell"], @"preference row identified");
+    expect([ODAXClassifyElementType(@"PSSwitchTableCell") isEqual:@"cell"], @"switch row is a selectable cell; child switch keeps switch type");
+    expect([ODAXClassifyElementType(@"PSUIAppleAccountCell") isEqual:@"cell"], @"apple-account row identified");
+    expect([ODAXClassifyElementType(@"AXButton") isEqual:@"button"], @"AX-prefixed native role normalized");
+    for (NSString *name in @[@"UILabel", @"UITableViewLabel", @"UIButtonLabel", @"UIView", @"UITableView",
+                            @"_UITableViewCellSeparatorView", @"UIEditingOverlayGestureView",
+                            @"UIInputSetContainerView", @"UIImageView", @"UINavigationBar"]) {
+        expect([ODAXClassifyElementType(name) isEqual:@"element"] && !ODAXElementTypeIsClickable(ODAXClassifyElementType(name)), [name stringByAppendingString:@" stays non-actionable"]);
+    }
+    for (NSString *type in @[@"button", @"switch", @"cell", @"slider", @"segmentedControl", @"textField", @"secureTextField"]) {
+        expect(ODAXElementTypeIsClickable(type), [type stringByAppendingString:@" is actionable"]);
+    }
+    expect(!ODAXElementTypeIsClickable(nil) && !ODAXElementTypeIsClickable(@""), @"missing roles are not actionable");
+
+    NSDictionary *bounds = rect(0, 0, 430, 932);
+    NSArray *raw = @[
+        @{@"text": @"飞行模式", @"type": @"UISwitch", @"frame": rect(20, 100, 390, 49)},
+        @{@"text": @"插件", @"rawType": @"PSTableCell", @"type": @"PSTableCell", @"frame": rect(20, 200, 390, 49)},
+        @{@"text": @"chevron", @"type": @"_UITableCellAccessoryButton", @"frame": rect(377, 215, 13, 17)},
+        @{@"text": @"设置", @"type": @"UILabel", @"frame": rect(20, 60, 73, 43)},
+        @{@"text": @"分隔", @"type": @"_UITableViewCellSeparatorView", @"frame": rect(20, 150, 390, 1)}
+    ];
+    NSArray *compact = ODAXCompactElements(raw, bounds);
+    expect([compact[0][@"type"] isEqual:@"control"] && [compact[0][@"clickable"] boolValue], @"native switch becomes actionable control");
+    expect([compact[1][@"type"] isEqual:@"control"] && [compact[1][@"rawType"] isEqual:@"PSTableCell"], @"native row becomes actionable control while raw type is preserved");
+    expect([compact[2][@"type"] isEqual:@"control"], @"native accessory button becomes actionable control");
+    expect([compact[3][@"type"] isEqual:@"element"] && ![compact[3][@"clickable"] boolValue], @"static label stays non-actionable");
+    expect([compact[4][@"type"] isEqual:@"element"], @"separator view stays non-actionable");
+    expect(ODAXMatchingElements(compact, @{@"role": @"control"}).count == 3, @"clickable role includes native switch, cell and accessory button");
+    expect(ODAXMatchingElements(compact, @{@"role": @"element"}).count == 2, @"text and separator remain elements");
+    NSArray *explicit = ODAXCompactElements(@[@{@"text": @"disabled", @"type": @"switch", @"clickable": @NO, @"frame": rect(0, 0, 10, 10)}], bounds);
+    expect([explicit[0][@"type"] isEqual:@"element"] && ![explicit[0][@"clickable"] boolValue], @"explicit non-clickable hint is not overridden");
+}
+
 static void testListAndPoint(void) {
     MockAXBackend *b = [MockAXBackend new]; ODAXSession *s = sessionFor(b);
     ODResult *r = run(@"get_ui_elements", @{}, nil, s);
@@ -248,7 +290,7 @@ int main(void) {
     }
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         @autoreleasepool {
-            testCompactAndMatch(); testListAndPoint(); testTap(); testValidation(); testWait(); testFailuresCancellationAndLeases();
+            testCompactAndMatch(); testNativeTypeClassification(); testListAndPoint(); testTap(); testValidation(); testWait(); testFailuresCancellationAndLeases();
             fprintf(stdout, "AX host tests passed (%lu assertions)\n", (unsigned long)checks); fflush(stdout); exit(0);
         }
     });
