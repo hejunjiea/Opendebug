@@ -2,6 +2,9 @@
 
 ## 当前续验（2026-12-26）
 
+- [x] MCP 真机续验基础交互：实际滑动与路径拖拽滚动设置并可恢复；计算器 `double_tap(interval=120)` 从清空显示 55，`long_press` 进入编辑态并由 Home 退出；系统搜索经 `input_text` 写入“蓝牙”、`type_text` 追加 X、退格删除、Escape 清除并收键盘；剪贴板写入读取同值后恢复原值；URL 打开“关于本机”；Home/启动/终止/前台查询、等待消失正反例均有设备截图或前台结果。未把个别输入框和坐标外推全部工具分支。
+- [x] Vision OCR 真机失败根因定位：旧 `420f`/`-6662` 并非仅缺 BGRA 或子进程上下文，实时内核日志明确拒绝 `AGXDeviceUserClient`、`AppleJPEGDriverUserClient`、`IOSurfaceRootUserClient`。worker 授权仅增这三项 allowlist，显式 BGRA `CVPixelBuffer` 统一释放；stage 以授权哈希 stamp、独立 Theos 目录与每次增量构建防止旧签名/旧二进制误打包。新增 3 项合同，全量 `./test.sh` exit 0（Python 405、31 个主机 shell）。
+- [x] 最终候选 22,161,356 字节、SHA-256 `21962c49…` 实装，认证 dpkg/doctor，设备 worker `0755` 与宿主签名权限核对三项 IOKit 客户端；最终包 MCP Vision fast 303ms/14 段、accurate 546ms/25 段、Paddle 1365ms/34 段、AX+Vision 描述 432ms/28 元素均成功，崩溃日志结构已在同功能修订版真实返回。未新增 respring、默认令牌与业务设置未改，临时诊断文件已删除；全量回归、验收文档/台账同步与提交推送。
 - [x] 真机发现 iOS 17 的原始 AX 类型是 UIKit 类名，旧分类把它们全部降为 `element/clickable=false`；运行时与宿主归一化统一使用语义分类，覆盖按钮、单元格、开关、输入框、滑块等并按类型设置可点击性。真机 `clickable_only=true` 返回 28 个 `control`（含设置行、开关与箭头），`tap_element(text="插件",role="control")` 只匹配真实行并进入插件列表，`wait_for_element("AppData",role="control")` 约 78ms 命中，再以触摸恢复根页。冷启动后首次查询曾返回空标签的表格行，预热后的查询及点击元数据完整；未将此局限写成全量通过。最终候选 22,160,724 字节、SHA-256 `d325544a…`，真机安装后 daemon 93957／SpringBoard 94076；全量 `./test.sh` exit 0（Python 402、31 个主机 shell，AX 宿主 192 断言），文档同步后提交。
 - [x] 真机验收续：修复 AX 私有运行时从同一辅助功能镜像绑定核心与握手；最终包实装后经 MCP 实测元素树、点查询、等待、元素点击、OCR、音量、亮度、目录与门控拒绝。最终重建 22,159,012 字节、SHA-256 `3cff8188…`，Python402+30 shell；仍不把抽样称全量，写入/其他字号/VoiceOver等保持待验。
 - [x] 继续用户要求，重查旧真机日志和状态偏好；发现旧 daemon 出站发布只收欢迎语、日志报缺结束标记，对照手动重放成功与源码确认，定位 UTF‑8 按片解码丢帧问题；确认 SpringBoard 监听线程的同步偏好写阻塞端口，改为 daemon 内存状态。

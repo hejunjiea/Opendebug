@@ -2,6 +2,7 @@
 #import <Vision/Vision.h>
 #import <ImageIO/ImageIO.h>
 #import <CoreGraphics/CoreGraphics.h>
+#import <CoreVideo/CoreVideo.h>
 #import <math.h>
 #include <unistd.h>
 
@@ -50,26 +51,51 @@ static NSString *VOErrorDescription(NSError *error) {
     return parts.count ? [parts componentsJoinedByString:@"; "] : @"Vision OCR failed";
 }
 
-// Downsample so the longest edge is at most maxEdge pixels. Vision reports normalized boxes,
-// so the caller's coordinate mapping is unaffected.
-static CGImageRef VOCreateDownsampled(CGImageRef src, CGFloat maxEdge) CF_RETURNS_RETAINED {
-    if (!src) return NULL;
+// Build the BGRA CVPixelBuffer that Vision can consume directly instead of delegating the
+// first image conversion to Vision. Cap the longest edge so recognition stays fast. Vision
+// reports normalized boxes, so the caller's coordinate mapping is unaffected by downsampling.
+// Vision still needs IOSurface/GPU/JPEG IOKit access internally; the worker's signing
+// entitlement grants only those specific IOKit client classes.
+static CVReturn VOCreateVisionPixelBuffer(CGImageRef src, CGFloat maxEdge,
+                                          CVPixelBufferRef *outBuffer) {
+    if (!src || !outBuffer) return kCVReturnInvalidArgument;
+    *outBuffer = NULL;
     size_t w = CGImageGetWidth(src), h = CGImageGetHeight(src);
     size_t longEdge = MAX(w, h);
-    if (longEdge == 0 || longEdge <= (size_t)maxEdge) return NULL;
-    double scale = maxEdge / (double)longEdge;
-    size_t nw = (size_t)(w * scale), nh = (size_t)(h * scale);
-    if (nw == 0 || nh == 0) return NULL;
+    if (longEdge == 0) return kCVReturnInvalidArgument;
+    double scale = longEdge > (size_t)maxEdge ? maxEdge / (double)longEdge : 1.0;
+    size_t nw = (size_t)llround(w * scale), nh = (size_t)llround(h * scale);
+    if (nw == 0 || nh == 0) return kCVReturnInvalidArgument;
+
+    CVPixelBufferRef pixels = NULL;
+    CVReturn status = CVPixelBufferCreate(kCFAllocatorDefault, nw, nh,
+                                          kCVPixelFormatType_32BGRA, NULL, &pixels);
+    if (status != kCVReturnSuccess) return status;
+    status = CVPixelBufferLockBaseAddress(pixels, 0);
+    if (status != kCVReturnSuccess) {
+        CVPixelBufferRelease(pixels);
+        return status;
+    }
+    void *base = CVPixelBufferGetBaseAddress(pixels);
+    size_t stride = CVPixelBufferGetBytesPerRow(pixels);
     CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
-    CGContextRef ctx = CGBitmapContextCreate(NULL, nw, nh, 8, 0, cs,
-                                             kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    CGContextRef ctx = CGBitmapContextCreate(base, nw, nh, 8, stride, cs,
+                                             kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
     CGColorSpaceRelease(cs);
-    if (!ctx) return NULL;
-    CGContextSetInterpolationQuality(ctx, kCGInterpolationMedium);
-    CGContextDrawImage(ctx, CGRectMake(0, 0, nw, nh), src);
-    CGImageRef out = CGBitmapContextCreateImage(ctx);
-    CGContextRelease(ctx);
-    return out;
+    BOOL drawn = ctx != NULL;
+    if (drawn) {
+        CGContextSetInterpolationQuality(ctx, kCGInterpolationMedium);
+        CGContextSetBlendMode(ctx, kCGBlendModeCopy);
+        CGContextDrawImage(ctx, CGRectMake(0, 0, nw, nh), src);
+        CGContextRelease(ctx);
+    }
+    CVReturn unlockStatus = CVPixelBufferUnlockBaseAddress(pixels, 0);
+    if (!drawn || unlockStatus != kCVReturnSuccess) {
+        CVPixelBufferRelease(pixels);
+        return unlockStatus != kCVReturnSuccess ? unlockStatus : kCVReturnAllocationFailed;
+    }
+    *outBuffer = pixels;
+    return kCVReturnSuccess;
 }
 
 static BOOL VOParseROI(NSArray *roi, CGRect *out) {
@@ -184,15 +210,18 @@ static BOOL VOParseROI(NSArray *roi, CGRect *out) {
             @"worker_pid": @(getpid())
         };
 
-        CGImageRef ocrImage = image;
-        CGImageRef downsampled = VOCreateDownsampled(image, 1600.0);
-        if (downsampled) ocrImage = downsampled;
-        VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithCGImage:ocrImage
-                                                                         orientation:kCGImagePropertyOrientationUp options:@{}];
+        CVPixelBufferRef pixels = NULL;
+        CVReturn pixelStatus = VOCreateVisionPixelBuffer(image, 1600.0, &pixels);
+        CGImageRelease(image);
+        if (pixelStatus != kCVReturnSuccess || !pixels) {
+            return @{@"error": [NSString stringWithFormat:
+                @"Vision: unable to allocate BGRA pixel buffer (OSStatus %ld)", (long)pixelStatus]};
+        }
+        VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithCVPixelBuffer:pixels
+                                                                                 orientation:kCGImagePropertyOrientationUp options:@{}];
         NSError *performError = nil;
         BOOL ok = [handler performRequests:@[req] error:&performError];
-        if (downsampled) CGImageRelease(downsampled);
-        CGImageRelease(image);
+        CVPixelBufferRelease(pixels);
         if (!ok || visionError) return @{@"error": [@"Vision: " stringByAppendingString:VOErrorDescription(performError ?: visionError)]};
 
         NSMutableArray<NSDictionary *> *texts = [NSMutableArray array];

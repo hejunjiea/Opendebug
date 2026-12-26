@@ -1,5 +1,12 @@
 # 批次 13/14 发现与决定
 
+## 本轮续验：MCP 交互覆盖与 Vision 权限（2026-12-26）
+
+- **交互验真不止看工具回执**：滑屏/拖拽以设置列表位置前后截图核对；双击以系统计算器的 0→55 核对；长按以主屏编辑态及 Home 退出核对；文字输入/追加/退格/Escape 以搜索结果和键盘状态截图核对。`print` 回执只证明调用被接受，不能替代可见效果。所有操作限于系统设置/计算器/主屏临时态和剪贴板恢复；不宣称覆盖其他应用或复杂手势。
+- **Vision 根因不是猜测**：旧错误 OSStatus `-6662` 的 `420f` 是表层。显式 BGRA 仍失败后读取实时 syslog 的结构化内容，内核明确列出 `odebug-ocr-worker` 的三个 IOKit user-client 被拒。修复必须给 worker 精确授权，不应将调试开关、关闭系统服务或把失败归因于截图方作为替代。
+- **修复原则**：授权只加入 iOS Vision 实际需要的 `IOSurfaceRootUserClient`、`AGXDeviceUserClient`、`AppleJPEGDriverUserClient`；保留原 entitlement，不扩成通配 IOKit。显式 BGRA buffer 保留并修正所有释放路径，使原生传输可检查。根上下文旧 worker 在授权前同样失败、签新授权后独立请求成功，与 MCP 子进程结果相互印证。
+- **打包陷阱与回归**：只改源码会让旧 worker 持续被 stage；只改授权文件也可能只触发重编而未重新签名；根 Theos 导出的工程目录还会让子 make 把对象写到错误目录。最终脚本每次增量构建、隔离 `THEOS_PROJECT_DIR`/`THEOS_STAGING_DIR`，授权哈希变化删除旧中间文件与签名产物，日志实际出现编译、链接、签名，设备 `ldid -e` 与 OCR 都成功。全量Python405、主机31 shell及三项新合同通过；最终包 SHA-256 `21962c49…` 已部署。未把离线静态测试当作真机权限证明，更不外推所有 OCR 模式。
+
 ## 当前续验：运行状态为何未知（2026-12-26）
 
 - AX 原始类型的设备证据与旧合同不同：数值 @5003 被误当成唯一形态，而 iOS 17 返回 `PSSwitchTableCell`、`PSTableCell`、`UISwitch`、`_UITableCellAccessoryButton` 等类名，按数值查表得到 nil，导致控件全部被标成不可点击。判定放在 `ODAXSession` 共享函数中，优先精确/后缀匹配且不把普通 `UILabel`、界面容器或分隔线当控件。类名只能证明候选语义，启停、有效动作和遮挡仍不由此推断。

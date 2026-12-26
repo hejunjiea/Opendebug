@@ -1,5 +1,13 @@
 # 执行进度
 
+## 20 真机验收续：MCP 核心交互与 Vision OCR 权限修复（2026-12-26）
+
+- **交互工具**：在设置与系统计算器上完成真实操作并查看截图复核。`swipe_screen` 将设置列表向上滚动并再向下恢复；`drag_and_drop` 按住后分步从下拖到上实现滚动，再反向恢复。清空计算器后实际 `double_tap(x=163,y=610,interval=120)`，显示从 0 变为 55；`long_press` 设置图标进入主屏编辑态，`press_home` 退出且未移动或删除图标。`input_text` 向设置搜索框写入“蓝牙”并出现对应结果；`type_text("X")` 追加后结果清空，`press_key("backspace")` 删去 X 后结果恢复，`press_key("escape")` 清空并收起键盘。`set_clipboard` 写入中文测试串后由 `get_clipboard` 读取同值，再恢复原剪贴板并重读。`open_url("prefs:root=General&path=About")` 实际打开系统“关于本机”；`launch_app`、`kill_app`、`get_frontmost_app`、`press_home` 经前台切换、截图及重新启动确认，计算器测试值已清空。`wait_for_disappear` 的正向和超时反例均实际执行。仅报告上述用例，不外推所有界面、输入或错误分支。
+- **根因证据**：此前 Vision 请求返回 `-6662`。首轮尝试显式 BGRA `CVPixelBuffer` 后真机仍失败；实时 `get_syslog(level=all)` 的 `structuredContent` 保留到关键内核记录：`odebug-ocr-worker` 的 IOSurface 创建失败，`AGXDeviceUserClient`、`AppleJPEGDriverUserClient`、`IOSurfaceRootUserClient` 被拒绝，日志明确提示需写入 `com.apple.security.iokit-user-client-class`。因此根因是 worker 的签名权限，不是 Vision 调用传错图片格式；BGRA 转换仍保留为确定性实现。
+- **修复**：`ocr-worker/entitlements.plist` 新增只含上述三类的 IOKit allowlist，原 `platform-application` 与 `com.apple.private.security.no-sandbox` 保留。`VisionOCR.mm` 显式创建、锁定、绘制、解锁与释放 BGRA buffer，任何失败路径不泄漏。`ocr-worker/Makefile` 改用 CoreVideo；`tools/stage_ocr_worker.sh` 每次调用增量 make，并覆盖 Theos 子构建目录，再以授权文件 SHA-256 stamp 在权限改变时强制重链重签，从而避免只复用旧 worker 或只重编对象未更新签名的打包陷阱。新增 `tests/test_vision_ocr_contract.py` 三项锁定这些行为。
+- **真机结果**：经认证上传并安装最终包，`doctor` 三项通过。设备 worker `0755`、宿主签名二进制 MD5 `84771bd3057cba34d29945dd69e71f86`，设备 `ldid -e` 显示三项 IOKit 客户端。最终包 MCP：Vision fast 303ms 识别 14 段、accurate 546ms 识别 25 段、PaddleOCR 1365ms 识别 34 段，`describe_screen` 带 OCR 432ms 返回 28 元素；同功能前序授权修订版测得 `get_device_info` 25ms、`get_crash_logs` 399ms 真实结构。旧错误、根上下文诊断和修复后真机响应分开保存在忽略证据目录；未将旧失败候选当作通过。最终包 22,161,356 字节，SHA-256 `21962c491112b5a5d818485c2ebeae39320d7140ad426c63a301dbea923a9c82`、MD5 `b518ede988503de1aa4fa6c72e9c2a1f`。设备本轮创建的诊断文件已清理；默认令牌未改、未整机重启。
+- **离线**：`SKIP_TESTS=1 ./build.sh` exit 0，日志确认重新编译 Vision、链接并签名 worker；全量 `./test.sh` exit 0，Python **405** 项通过，主机 shell 脚本继续通过。测试只锁定静态行为，真实授权、OCR 和上述交互由设备结果单独证明；其余浅深全页、字号、VoiceOver、配置写入、安全模式与全工具矩阵未完成。
+
 ## 19 真机验收续：AX 语义分类与按角色操作闭环（2026-12-26）
 
 - **语义缺陷**：上一候选虽能查询和点按，但 88 个节点的 `type` 均为 `element`、`clickable=false`；原因是运行时只在旧数值类型表中查 @5003，而 iOS 17 真机实际返回 `PSTableCell`、`PSSwitchTableCell`、`UISwitch`、`_UITableCellAccessoryButton` 等类名。仅增加别名会误把全屏根节点和文本当按钮，不能解决可操作性和安全选点。

@@ -209,6 +209,12 @@ make package install        # 构建 + 安装 + 自动重启 SpringBoard
   输入框、滑块等可被识别为可操作控件，`clickable_only`、按 `role` 等待与点击可在同一条
   元素命中链上工作。真机只读样本返回 28 个可点击控件，已实际完成设置根页到插件列表的
   按角色点击并恢复；冷启动后首次查询的标签预热延迟仍作为已知边界记录。
+  MCP 交互续验还实测了滑动、拖拽、双击、长按、按键、粘贴、应用启停、URL 深链与等待正反例。
+  Vision OCR 最初在分配 `420f` 缓冲区时报 `-6662`；设备日志进一步定位到 worker 缺少
+  `IOSurfaceRootUserClient`、`AGXDeviceUserClient`、`AppleJPEGDriverUserClient` 的明确
+  IOKit 授权。修复采用三项 allowlist，并改为显式 BGRA 像素缓冲；最终设备上 fast、accurate、
+  PaddleOCR 和 AX+OCR 屏幕描述均实际返回结果。增量打包现会跟踪授权文件哈希并重签 worker，
+  防止源码已更新却继续携带旧权限。其余字号、VoiceOver、配置写入与全工具矩阵仍在继续。
   [批次13真机验收记录](docs/merge/13-device-acceptance.md)
 
 ### 2. 连接 TCP 控制台

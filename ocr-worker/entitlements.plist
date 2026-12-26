@@ -4,4 +4,12 @@
   <key>application-identifier</key><string>com.tanyou.odebug.ocr-worker</string>
   <key>platform-application</key><true/>
   <key>com.apple.private.security.no-sandbox</key><true/>
+  <!-- Vision allocates IOSurface-backed buffers and may use the GPU/JPEG decoder.
+       Keep this an explicit allowlist rather than unrestricted IOKit access. -->
+  <key>com.apple.security.iokit-user-client-class</key>
+  <array>
+    <string>IOSurfaceRootUserClient</string>
+    <string>AGXDeviceUserClient</string>
+    <string>AppleJPEGDriverUserClient</string>
+  </array>
 </dict></plist>

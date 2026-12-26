@@ -17,9 +17,27 @@ if [ -z "$MAKE_BIN" ]; then
     exit 1
 fi
 
-if [ ! -x "$WORKER_BIN" ]; then
-    "$MAKE_BIN" -C "$WORKER_DIR" FINALPACKAGE=1 DEBUG=0 ARCHS=arm64 -j"$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
+# Theos passes this plist to its signing helper but does not make the linked tool depend on
+# its contents. Re-link and re-sign when the allowlist changes; otherwise an incremental
+# build can keep a correctly compiled worker that still carries its old entitlements.
+ENTITLEMENTS="$WORKER_DIR/entitlements.plist"
+ENTITLEMENTS_STAMP="$WORKER_DIR/.theos/obj/.odebug-ocr-worker-entitlements.sha256"
+ENTITLEMENTS_HASH="$(shasum -a 256 "$ENTITLEMENTS" | awk '{print $1}')"
+if [ ! -f "$ENTITLEMENTS_STAMP" ] || [ "$(cat "$ENTITLEMENTS_STAMP")" != "$ENTITLEMENTS_HASH" ]; then
+    WORKER_NAME="${WORKER_BIN##*/}"
+    rm -f "$WORKER_DIR/.theos/obj/arm64/$WORKER_NAME" "$WORKER_BIN"
+    mkdir -p "$(dirname "$ENTITLEMENTS_STAMP")"
+    printf '%s\n' "$ENTITLEMENTS_HASH" > "$ENTITLEMENTS_STAMP"
 fi
+
+# Always ask Theos to build the arm64 worker. Its incremental dependency tracking rebuilds
+# modified Vision/Paddle sources while leaving an up-to-date binary alone; checking only
+# whether the executable exists would package a stale worker after a source edit.
+# The root Theos build exports its own project directory. Override it for this child build,
+# otherwise objects are written to the root .theos while WORKER_BIN remains stale.
+env THEOS_PROJECT_DIR="$WORKER_DIR" THEOS_STAGING_DIR="$WORKER_DIR/.theos/_" \
+    "$MAKE_BIN" -C "$WORKER_DIR" THEOS_PROJECT_DIR="$WORKER_DIR" \
+    FINALPACKAGE=1 DEBUG=0 ARCHS=arm64 -j"$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
 if [ ! -x "$WORKER_BIN" ]; then
     echo "stage_ocr_worker: worker binary missing after build: $WORKER_BIN" >&2
     exit 1

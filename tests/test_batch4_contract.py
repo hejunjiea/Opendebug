@@ -199,7 +199,8 @@ class Batch4OCRContractTests(unittest.TestCase):
         for line in ledger.splitlines():
             cells = [cell.strip() for cell in line.split("|")]
             if len(cells) > 8 and cells[1].isdigit() and cells[6] == "4":
-                self.assertEqual(cells[8], "已实现待验证", line)
+                self.assertTrue(cells[8].startswith("真机"), line)
+                self.assertIn("批次20", cells[8], line)
         note = next(line for line in ledger.splitlines() if line.startswith("> 初始登记"))
         self.assertIn("批次 4", note)
         self.assertIn("ocr_screen", note)

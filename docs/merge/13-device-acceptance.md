@@ -130,6 +130,24 @@
 - **剩余观察**：安全 respring 后启动 Preferences 的首个立即查询返回 91 个含临时节点的树，12 个 `PSTableCell` 标签为空（账户行仍为 `APPLE_ACCOUNT`）；随后稳定查询为 88 个节点，所有待操作行有完整标签。这是本轮实际观察到的 AX 冷启动延迟，没有把第一次结果算作标签完整验收，也未声称已消除该延迟。全程仅导航/读取/截图，未整机重启；原始响应和截图在忽略目录。
 - **离线回归**：最终源码全量 `./test.sh` exit 0，Python **402** 项、31 个主机 shell，AX 宿主测试 **192** 个断言通过。真机候选由同一源码构建后实装；文档同步不改写候选。原始 MCP 响应、截图只保留在本机忽略的证据目录。
 
+### MCP 核心交互与等待反例（2026-12-26 续验）
+
+- **滑动与拖拽**：`swipe_screen` 从设置根页向上滑后截图显示通知、通用等较低行，再向下滑恢复顶部；随后先用 `drag_and_drop` 从 `(400,820)` 按住 150ms、分步上拖到 `(400,300)`，截图同样显示列表下段，再反向拖回顶部。两条工具均实际改变滚动位置，未打开其他页面或修改业务设置。
+- **多击、长按、路径拖拽**：通过 MCP 启动系统计算器，截图确认旧值为非零后先点 AC 清到 0；`double_tap(163,610,interval=120)` 后显示 55，回执记录 120ms 间隔；再次清到 0 并 `kill_app`，前台返回主屏。主屏 `long_press(66,662,duration=850)` 使图标进入抖动编辑态，`press_home` 退出且未删除、移动图标。`drag_and_drop` 在设置表滚动而不是跨应用拖放文件；未将滚动成功外推为任意落点/复杂路径。
+- **输入与按键**：设置搜索框由远程触摸聚焦，`input_text` 输入“蓝牙”后系统实际显示蓝牙结果；`type_text("X")` 逐字符追加后截图显示“蓝牙X”且结果消失，`press_key("backspace")` 删除 X 后结果恢复，`press_key("escape")` 清空输入并收起键盘。实际测试的是系统设置搜索框和当前输入法，非任意受保护输入框。
+- **剪贴板**：`get_clipboard` 读取既有内容但不记录原值；`set_clipboard` 写入临时中文测试串，再由 `get_clipboard` 读回同值；随后将先前读到的原值写回并读回确认。未读取其他应用隐私存储。
+- **应用、按键、深链**：`get_frontmost_app` 返回当前设置，`press_home` 后返回 SpringBoard 且截图为主屏，`launch_app(com.apple.Preferences)` 再确认其前台；计算器同样完成启动、操作、终止并回设置。`open_url(prefs:root=General&path=About)` 约 3.1 秒返回成功，真实截图显示系统“关于本机”；该截图含设备标识，只保存在本机忽略目录，不写入报告或提交。
+- **等待反例**：`wait_for_disappear` 对仍可见的文本在超时后给出未消失结果；导航离开该文本所在页面后再调用，及时返回已消失并截图确认设置根页。验证的是该工具的正反例，不把请求返回等同于目标已消失。
+
+### Vision OCR 权限根因与最终复验（2026-12-26 续验）
+
+- **故障**：旧 worker 在 iOS 17 真机运行 Vision 时错误为 `Failed to create CVPixelBuffer ... Format = '420f' (NSOSStatusErrorDomain:-6662)`。将输入改为显式 BGRA 仍失败；仅从 Preferences 子进程切换到根上下文直接请求也复现旧错误，不能把它简单归为单个调用者的 sandbox。
+- **内核证据**：通过 MCP `get_syslog(level=all)` 读取真实 `structuredContent`，定位到 `odebug-ocr-worker` 的 IOSurface 创建失败及 kernel `deny(1) iokit-open-user-client`，明确涉及 `AGXDeviceUserClient`、`AppleJPEGDriverUserClient`、`IOSurfaceRootUserClient`，并提示写入 `com.apple.security.iokit-user-client-class`。有效日志只摘取相关最小证据保存在忽略目录，未保存或提交完整系统日志。
+- **代码修复**：`ocr-worker/entitlements.plist` 保留原有权限，增加只含上述三类的数组；`VisionOCR.mm` 的输入由 Vision 隐式转换改为显式 BGRA `CVPixelBuffer`，逐项处理创建/锁定/绘制/解锁失败并释放；`CoreVideo` 加入链接。此处权限 allowlist 是根因修复，BGRA 是独立可读、可校验的改进。`tools/stage_ocr_worker.sh` 增加授权文件哈希 stamp、独立 Theos 工程/暂存目录与每次增量构建，避免授权或源码更改后静默复用旧 worker；新增 `tests/test_vision_ocr_contract.py` 三项。
+- **最终设备验证**：最终包 22,161,356 字节，SHA-256 `21962c491112b5a5d818485c2ebeae39320d7140ad426c63a301dbea923a9c82`、MD5 `b518ede988503de1aa4fa6c72e9c2a1f`。经认证上传后 `!dpkg` exit 0，`doctor` 三项通过；设备 worker 为 13,634,752 字节 `0755`，宿主签名二进制 MD5 `84771bd3057cba34d29945dd69e71f86`，设备 `ldid -e` 已核对三项 IOKit 客户端。最终包真实 MCP 结果：Vision fast（en-US）303ms 识别 14 段，accurate（zh-Hans、en-US）546ms 识别 25 段，PaddleOCR 1365ms 识别 34 段；`describe_screen(include_ocr=true,include_screenshot=false,engine=vision,fast=true)` 432ms 返回 28 个元素并标明 accessibility+ocr。同功能前序授权修订版还测得 `get_device_info` 25ms、`get_crash_logs(limit=2)` 399ms 有界结构，以及设备根上下文显式 worker 请求返回含 `texts`、`recognition` 的 1,513 字节结果。未修改系统设置/默认令牌、未整机重启；本轮未新增 respring，已删除临时诊断文件。
+- **边界**：最终包实装后复核的是当前竖屏、设置页面可见文字；未把这组结果外推为所有语言、旋转、ROI、低置信度、异常输入或长时间内存压力。最终注释修订后重新构建、安装并实跑四种 OCR 路径；源树、最终包和已部署 worker 一致。
+- **离线**：`SKIP_TESTS=1 ./build.sh` exit 0，实际编译 Vision、链接并签名新 worker；全量 `./test.sh` exit 0，Python **405** 项通过，31 个主机 shell 脚本通过。回归包括显式像素格式、失败释放、权限精确集合、增量重签与主机旧合同；真机授权与识别另以设备结果证明。
+
 ### 实际回滚往返与最终版本恢复（2026-12-26）
 
 - 为验证备份恢复可用，而不是只核验归档内容，将已安装的最终候选和备份回滚包暂存到设备临时目录，核对宿主／设备副本哈希后，用已认证的 daemon `!dpkg` 安装回滚包。安装请求后连接中断，只有空换行返回；随后 4322 与 8090 拒绝连接，插件普通命令因无法转发只返回连接失败，等待后 `!ps odebugd` 仍为 0 条、没有自动恢复守护。SpringBoard 之后自然重建，载入旧插件；旧插件本地帮助和本地只读命令可用，但没有新版的 `!text`、`!key`、`!get` 命令。故此次实际回滚**没有通过“安装后自动恢复完整服务”的验收**，不能把备份包存在或 dpkg 返回当作无中断回滚。
@@ -156,5 +174,5 @@
 
 - 深浅色、动态字体、增大字体长文、VoiceOver、iPad popover 尚未完整验收；简体、英文、繁体根页及英文/繁体日志页已实机查看，系统已恢复为唯一简体首选。本轮设置根页的深色与浅色系统外观均在实际截图中出现，但仅浅色根页的 AX 分类有本轮新证据，不外推全页面主题适配。
 - Token 编辑、MCP 开关/端口写入与重启后监听结果、调试目标 App 注入清单修改、安全模式启用恢复、WLAN 鉴权正反例、其他系统的深浅色外观未完成；MCP 默认 8090 的上述已测子集不等同于这些配置场景。
-- 46 项能力逐项实机验证、全量调试/系统管理工具、崩溃/证据导出、大文件传输与 OCR 等没有在本轮全量验收；已验的是状态快照、三态聚合、根页/能力列表显示，以及 MCP 目录、五类只读调用和一个远程点击，不用聚合或抽样成功替代逐项工具调用。
+- 46 项能力的完整矩阵仍在继续：已验状态快照、根页/能力列表、目录、AX 查询/等待/按角色点击、基础手势与按键、剪贴板读写及恢复、应用启停、URL 深链、亮度/音量读取、设备/屏幕/进程/目录/App 信息、受管日志查看导出清理、Vision fast/accurate/描述组合与 PaddleOCR、部分崩溃日志结构。尚未全量覆盖所有正常/异常分支、设置写入、证据包导出、大文件传输与系统管理调试；不把抽样或聚合结果替代逐项全量验收。
 - 修正回滚包已实际安装并自动恢复原版 daemon，随后可恢复并升级到加固最终候选；批次16的中断记录保留为历史，最近一次连续往返通过。其余外观、配置、安全模式和逐项工具矩阵仍未完成。

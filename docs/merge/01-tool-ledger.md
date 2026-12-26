@@ -30,8 +30,8 @@
 | 20 | get_frontmost_app | `:2528` | `ODAppCapabilities`（`tan_frontmostBundleId`） | **复用** `!front` | 2 | 切换 App 后返回正确 | 已实现待验证 |
 | 21 | get_ui_elements | `:2539` | `ODAXCapabilities` → `ODAXTools` → `ODAXSession` + `ODAXRuntime` | 迁入 AX 模块（按需激活 + 空闲恢复） | 3 | 元素树与被测页面一致；空闲后原状态恢复 | 已实现待验证 |
 | 22 | get_element_at_point | `:2553` | `ODAXCapabilities` → `ODAXTools` → `ODAXSession` + `ODAXRuntime` | 同上 | 3 | 命中元素与截图位置一致 | 已实现待验证 |
-| 23 | ocr_screen | `:2566` | 无 | 迁入独立 OCR worker（Vision + Paddle） | 4 | 两引擎可显式调用；失败不冒充成功 | 已实现待验证 |
-| 24 | describe_screen | `:2589` | 无 | 组合 AX + OCR，不新建识别引擎 | 4 | 描述含来源与降级标记 | 已实现待验证 |
+| 23 | ocr_screen | `:2566` | 无 | 迁入独立 OCR worker（Vision + Paddle） | 4 | 两引擎可显式调用；失败不冒充成功 | 真机两引擎及快/精确路径通过，见批次20 |
+| 24 | describe_screen | `:2589` | 无 | 组合 AX + OCR，不新建识别引擎 | 4 | 描述含来源与降级标记 | 真机 AX+Vision 组合通过，见批次20 |
 | 25 | input_text | `:2603` | `ODInputCapabilities` + `ODHIDManager` Unicode 注入 | 迁入插件文字输入模块 | 2 | 中文/英文/换行输入到测试输入框 | 已实现待验证 |
 | 26 | type_text | `:2614` | `ODInputCapabilities` + `ODHIDManager` 逐字注入 | 与 `input_text` 合并为同一内部函数 | 2 | 同上 | 已实现待验证 |
 | 27 | press_key | `:2626` | `ODInputCapabilities` + `ODHIDManager` 特殊按键 | 同一文字输入模块 | 2 | 回车/退格/组合按键实测 | 已实现待验证 |
@@ -167,3 +167,10 @@
 
 - **工具实测补充**：`get_ui_elements` 真机稳态只读可点击节点 28 个，均为 `control/clickable=true`，包括设置行、原生开关和 cell accessory；`get_element_at_point` 命中“插件”真实行；`tap_element(role="control",text="插件")` 仅匹配一次并进入插件列表；`wait_for_element(role="control",text="AppData")` 在根页反向为未找到、在列表正向约 78ms 找到。只修改工具语义与离线测试，不改默认开关、不测其他应用隐私数据。
 - **边界**：表内总状态仍保留保守值，不将一次页面样本声明为所有界面与全部 46 项已通过；表格列并非逐次真机验收矩阵。自动化和宿主归一化共用可执行类型规则，普通标签与容器不提升；冷启动首个即时查询的 AX 标签仍有延迟，后续稳定完整。最终候选 SHA-256 `d325544aead8cfd5ca07f27ad3b4aaa26185ea54bbe1b0d160cfab845abdfff2`、22,160,724 字节，已真机安装并由 MCP 复验；最终源码全量 `./test.sh` exit 0（Python 402、31 个主机 shell，AX 宿主 192 断言）。结果、未完成矩阵见批次19进度与验收报告。
+
+## 17. 批次20 说明：MCP 核心交互与 Vision OCR 权限修复（2026-12-26，部分矩阵已真机通过）
+
+- **核心交互实测**：`swipe_screen`、`drag_and_drop` 在设置列表产生真实滚动并可反向恢复；`tap_screen` 清除计算器旧值，`double_tap(interval=120)` 从 0 输入为 55，`long_press` 使主屏图标进入编辑态并由 `press_home` 退出；`press_key` 的退格删除已追加的 X，Escape 清空搜索并收起键盘；`input_text` 可写入中文并刷新系统设置搜索结果，`type_text` 按字符追加。`set_clipboard` 写入中文后 `get_clipboard` 读出同值，已恢复原剪贴板；`open_url` 定位到系统“关于本机”；`launch_app`、`kill_app`、`get_frontmost_app`、`press_home` 均有实际前台切换证据。`wait_for_disappear` 覆盖元素存在时超时与离开页面后命中两种结果。仅验证这些明确测试点，不表示所有应用、坐标或异常输入。
+- **OCR 根因与修复**：设备实时 syslog 表明 Vision 的 IOSurface 分配被内核拒绝，明确列出缺少 `IOSurfaceRootUserClient`、`AGXDeviceUserClient`、`AppleJPEGDriverUserClient` 三个 IOKit user-client；仅在子进程关闭沙箱或传显式 BGRA 均不足以修复。`ocr-worker/entitlements.plist` 保留原 entitlement 并新增这三项的精确 allowlist；`VisionOCR.mm` 用可检查的 BGRA `CVPixelBuffer` 直接交给 Vision，统一释放失败路径。`tools/stage_ocr_worker.sh` 跟踪授权文件 SHA-256，变更时强制重链重签，避免增量构建保留旧权限。
+- **真机验收**：最终包 **22,161,356 字节**，SHA-256 `21962c491112b5a5d818485c2ebeae39320d7140ad426c63a301dbea923a9c82`、MD5 `b518ede988503de1aa4fa6c72e9c2a1f`。认证 `!dpkg` exit 0，`doctor` 三项通过；设备内 worker 为 `0755`，`ldid -e` 显示三项授权。最终包 MCP Vision fast 303ms 返回 14 段、accurate 546ms 返回 25 段、PaddleOCR 1365ms 返回 34 段，`describe_screen(accessibility+ocr)` 432ms 返回 28 个元素。同功能前序授权修订版还测得显式真实 worker 请求返回 `texts`/`recognition`，以及崩溃日志真实结构。未新 respring、未更换默认令牌、未整机重启；设备上本轮创建的诊断临时文件已删除。
+- **离线与边界**：新增 `tests/test_vision_ocr_contract.py` 3 项，覆盖显式像素缓冲及失败释放、增量构建/独立 Theos 目录/授权哈希重签、权限精确集合。全量 `./test.sh` exit 0：Python **405** 项通过，主机 shell 脚本继续通过。深浅色全页、其他字号、VoiceOver、配置写入、令牌/端口变更、安全模式、WLAN 反例及其余工具异常分支仍在后续矩阵中。

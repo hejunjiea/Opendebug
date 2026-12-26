@@ -8,7 +8,7 @@ PADDLE_DEPS = ../third_party/paddleocr/runtime/ios
 odebug-ocr-worker_FILES = main.mm PaddleOCR.mm VisionOCR.mm ../third_party/paddleocr/clipper/clipper.cpp
 odebug-ocr-worker_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -fmodules-cache-path=$(THEOS_PROJECT_DIR)/.theos/module-cache -I$(PADDLE_DEPS)/include -I$(PADDLE_DEPS)/opencv/include/opencv4
 odebug-ocr-worker_CCFLAGS = -std=c++17 -fexceptions -fcxx-exceptions
-odebug-ocr-worker_FRAMEWORKS = Foundation CoreGraphics ImageIO Vision
+odebug-ocr-worker_FRAMEWORKS = Foundation CoreGraphics CoreVideo ImageIO Vision
 odebug-ocr-worker_LIBRARIES = z
 # Use ORT's combined static framework archive. A separately signed ORT dylib can
 # be rejected by older rootful dyld/AMFI when spawned from SpringBoard (iOS 14).
